@@ -1,0 +1,118 @@
+"""Small companion panel for hosts without an embedded settings slot."""
+import ctypes
+from ctypes.wintypes import RECT
+import os
+from pathlib import Path
+import tkinter as tk
+from tkinter import ttk, filedialog, messagebox
+from pd import configure,settings
+
+user=ctypes.windll.user32
+user.SetProcessDPIAware()
+root=tk.Tk()
+root.title('提示词蒸馏器 · 1.0.0')
+root.configure(bg='#f5f6f7')
+root.resizable(False,False)
+rect=RECT()
+user.SystemParametersInfoW(48,0,ctypes.byref(rect),0)
+w=382
+h=min(rect.bottom-rect.top-56,714)
+def dock(small=False):
+    width=192 if small else w
+    height=54 if small else h
+    root.geometry(f'{width}x{height}+{rect.right-width-16}+{rect.top+40}')
+dock()
+s=settings()
+fields={k:(tk.BooleanVar(value=v) if type(v) is bool else tk.StringVar(value=v)) for k,v in s.items()}
+modes={'auto':'自动 · 长篇自适应','adaptive':'自适应深度','staged':'固定分期','flat':'普通采样'}
+style=ttk.Style()
+style.theme_use('clam')
+style.configure('.',font=('Microsoft YaHei UI',10),background='#f5f6f7',foreground='#16312e')
+style.configure('TButton',padding=(8,6),borderwidth=0,background='#e3ebe9')
+style.configure('Save.TButton',foreground='white',background='#176655')
+style.map('Save.TButton',background=[('active','#114d40')])
+style.configure('TNotebook.Tab',padding=(14,9))
+style.map('TNotebook.Tab',background=[('selected','#d1e9e1')])
+style.configure('TEntry',padding=6)
+style.configure('TCombobox',padding=6)
+bar=ttk.Frame(root,padding=(14,9))
+bar.pack(fill='x')
+main=ttk.Frame(root,padding=(16,4,16,16))
+main.pack(fill='both',expand=True)
+def fold():
+    if main.winfo_manager():
+        main.pack_forget()
+        collapse.config(text='展开')
+        dock(True)
+    else:
+        main.pack(fill='both',expand=True)
+        collapse.config(text='收起')
+        dock()
+ttk.Label(bar,text='提示词蒸馏器',font=('Microsoft YaHei UI',12,'bold')).pack(side='left')
+collapse=ttk.Button(bar,text='收起',width=5,command=fold)
+collapse.pack(side='right')
+ttk.Checkbutton(main,text='启用聊天口令',variable=fields['enabled']).pack(anchor='w',pady=(2,10))
+footer=ttk.Frame(main)
+footer.pack(side='bottom',fill='x',pady=(12,0))
+def choose(key):
+    folder=filedialog.askdirectory(parent=root)
+    if folder:
+        fields[key].set(folder)
+def save():
+    try:
+        obj={k:v.get() for k,v in fields.items()}
+        obj['mode']=list(modes)[mode.current()]
+        for k in ('budget','frames'):
+            obj[k]=int(obj[k])
+        configure(obj)
+        status.set('设置已保存')
+    except Exception as err:
+        messagebox.showerror('无法保存',str(err),parent=root)
+status=tk.StringVar(value='Codex 与 DSH 共用')
+ttk.Label(footer,textvariable=status).pack(side='left')
+ttk.Button(footer,text='保存设置',style='Save.TButton',command=save).pack(side='right')
+def directory(frame,key,label):
+    ttk.Label(frame,text=label).pack(anchor='w')
+    path=ttk.Frame(frame)
+    path.pack(fill='x',pady=(4,10))
+    ttk.Button(path,text='选择',width=5,command=lambda:choose(key)).pack(side='right',padx=(5,0))
+    ttk.Entry(path,textvariable=fields[key]).pack(side='left',fill='x',expand=True)
+directory(main,'output','默认根目录')
+tabs=ttk.Notebook(main)
+tabs.pack(fill='both',expand=True)
+def page(name):
+    frame=ttk.Frame(tabs,padding=13)
+    tabs.add(frame,text=name)
+    return frame
+def entry(frame,label,key):
+    ttk.Label(frame,text=label).pack(anchor='w')
+    ttk.Entry(frame,textvariable=fields[key]).pack(fill='x',pady=(4,12))
+def tip(frame,text):
+    ttk.Label(frame,text=text,wraplength=295,foreground='#526961').pack(anchor='w',pady=6)
+novel=page('#文本#')
+directory(novel,'text_output','文本目录 · 留空使用默认分类')
+mode=ttk.Combobox(novel,state='readonly',values=list(modes.values()))
+mode.set(modes[s['mode']])
+mode.pack(fill='x',pady=(0,14))
+entry(novel,'每人首轮取样 · 三期共用（400–6000）','budget')
+entry(novel,'文本提取重点','novel')
+tip(novel,'支持粘贴、TXT、Markdown、EPUB。多人文本先选人，普通文本可提取表达风格。')
+image=page('#图片#')
+directory(image,'image_output','图片目录 · 留空使用默认分类')
+entry(image,'图片提取维度','image')
+for k,label in [('palette','提取五种主色'),('metadata','读取生成参数与工作流提示词')]:
+    ttk.Checkbutton(image,text=label,variable=fields[k]).pack(anchor='w',pady=6)
+tip(image,'没有生成记录时，视觉提示词会标记为推测。')
+video=page('#视频#')
+directory(video,'video_output','视频目录 · 留空使用默认分类')
+entry(video,'视频提取维度','video')
+entry(video,'每段抽帧上限（2–24）','frames')
+ttk.Checkbutton(video,text='优先画面变化，跳过重复帧',variable=fields['smart_frames']).pack(anchor='w')
+tip(video,'关闭后按时间均匀抽帧。')
+def mark(*args):
+    status.set('尚未保存')
+for value in fields.values():
+    value.trace_add('write',mark)
+mode.bind('<<ComboboxSelected>>',mark)
+if __name__=='__main__':
+    root.mainloop()

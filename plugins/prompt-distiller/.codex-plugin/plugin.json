@@ -1,0 +1,16 @@
+{
+  "name": "prompt-distiller",
+  "version": "1.0.0",
+  "description": "三口令提取文本人物、图片画风及视频动作，双语归档",
+  "skills": "./skills/",
+  "hooks": "./hooks/hooks.json",
+  "interface": {
+    "displayName": "提示词蒸馏器",
+    "shortDescription": "本地选人和抽帧，按需蒸馏双语提示词",
+    "defaultPrompt": [
+      "#文本#",
+      "#图片#",
+      "#视频#"
+    ]
+  }
+}

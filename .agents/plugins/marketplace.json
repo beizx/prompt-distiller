@@ -1,0 +1,20 @@
+{
+  "name": "distiller-local",
+  "interface": {
+    "displayName": "提示词蒸馏器"
+  },
+  "plugins": [
+    {
+      "name": "prompt-distiller",
+      "source": {
+        "source": "local",
+        "path": "./plugins/prompt-distiller"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

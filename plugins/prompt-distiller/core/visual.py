@@ -1,0 +1,186 @@
+"""Local reference measurements and guidance for image prompt cards."""
+import re
+
+ZONES=('左上','上中','右上','左中','中央','右中','左下','下中','右下')
+TOKEN=re.compile(r'\{\{\s*([\w.-]+)\s*\}\}')
+
+
+def measure(im,palette=True):
+    from PIL import ImageStat,ImageOps
+    # Align orientation with what viewers show. Bound work on very large sources.
+    rgb=ImageOps.exif_transpose(im).convert('RGB')
+    size=list(rgb.size)
+    rgb.thumbnail((2048,2048))
+    gray=rgb.convert('L')
+    hist=gray.histogram()
+    stats=ImageStat.Stat(gray)
+    count=sum(hist)
+    tone={'luma':round(stats.mean[0],1),'contrast':round(stats.stddev[0],1),
+          'bright_pct':round(100*sum(hist[210:])/count,1),
+          'dark_pct':round(100*sum(hist[:90])/count,1)}
+    zones=[]
+    w,h=gray.size
+    for y in range(3):
+        for x in range(3):
+            x0,y0=w*x//3,h*y//3
+            patch=gray.crop((x0,y0,max(x0+1,w*(x+1)//3),max(y0+1,h*(y+1)//3)))
+            zones.append(round(ImageStat.Stat(patch).mean[0]))
+    tone['luma_grid']=zones
+    result={'size':size,'format':im.format,'tone':tone}
+    if palette:
+        # Measure color bias separately from value. Similar saturation can hide a hue shift.
+        bands={}
+        for key,start,end in [('shadows',0,90),('midtones',90,210),('lights',210,256)]:
+            mask=gray.point([255 if start<=i<end else 0 for i in range(256)])
+            if mask.histogram()[255]>=count*.01:
+                bands[key]=[round(v) for v in ImageStat.Stat(rgb,mask).mean]
+        result['band_rgb']=bands
+        sat=rgb.convert('HSV').getchannel('S')
+        tone['saturation_pct']=round(ImageStat.Stat(sat).mean[0]/2.55,1)
+        # Compute shares from indexed pixels, in descending order.
+        rgb.thumbnail((256,256))
+        q=rgb.quantize(colors=5)
+        colors=q.getpalette()
+        parts=sorted(q.getcolors(),reverse=True)
+        result['palette']=['#%02x%02x%02x'%tuple(colors[i*3:i*3+3]) for _,i in parts]
+        result['palette_pct']=[round(n*100/(q.width*q.height),1) for n,_ in parts]
+    return result
+
+
+def profile(path,palette=True):
+    from PIL import Image
+    with Image.open(path) as im:
+        return measure(im,palette)
+
+
+def compare(reference,generated):
+    a,b=reference['tone'],generated['tone']
+    delta={k:round(b[k]-v,1) for k,v in a.items() if k!='luma_grid' and k in b}
+    grid=[y-x for x,y in zip(a['luma_grid'],b['luma_grid'])]
+    changes=[]
+    for key,threshold,up,down in (
+        ('luma',10,'降低整体亮度','提高整体亮度'),
+        ('dark_pct',6,'减小深色块面积，抬高暗部','补回深色块'),
+        ('bright_pct',6,'减少大面积高光','恢复亮部面积'),
+        ('saturation_pct',7,'降低饱和度','增加饱和度'),
+        ('contrast',8,'柔化明暗反差','增加明暗层次')):
+        diff=delta.get(key,0)
+        if abs(diff)>=threshold:
+            changes.append(up if diff>0 else down)
+    ar=lambda data:data['size'][0]/data['size'][1]
+    if abs(ar(generated)/ar(reference)-1)>.02:
+        changes.append('先统一宽高比再核对构图')
+    colors={}
+    for key,label in [('shadows','暗部'),('midtones','中间调'),('lights','亮部')]:
+        src=reference.get('band_rgb',{}).get(key)
+        dst=generated.get('band_rgb',{}).get(key)
+        if not src or not dst:
+            continue
+        colors[key]={'reference':src,'generated':dst}
+        diff=[y-x for x,y in zip(src,dst)]
+        if max(diff)-min(diff)>=14:
+            names='红绿蓝'
+            changes.append(label+'相对偏'+names[diff.index(max(diff))]+'，核对'+names[diff.index(min(diff))]+'色分量')
+    return {'reference':a,'generated':b,'delta':delta,'band_rgb':colors,
+            'sizes':[reference['size'],generated['size']],
+            'zone_luma_delta':dict(zip(ZONES,grid)),'adjustments':changes}
+
+
+def tone_words(tone):
+    words=[]
+    if tone['luma']>=175 and tone['bright_pct']>=25:
+        words.append('high-key lighting with broad luminous areas')
+    elif tone['luma']<=90 and tone['dark_pct']>=45:
+        words.append('low-key lighting with large areas of deep shadow')
+    if tone['dark_pct']<5:
+        words.append('lifted shadows with very few dark patches')
+    if 'saturation_pct' in tone:
+        sat=tone['saturation_pct']
+        if sat<1:
+            words.append('monochrome')
+        elif sat<27:
+            words.append('muted low-saturation colors')
+        elif sat>60:
+            words.append('vivid saturated colors')
+    return ', '.join(words)
+
+
+def direct(data,zh=False):
+    """Compile the chat prompt independently from the reusable diffusion template."""
+    suffix='_zh' if zh else ''
+    def field(k):
+        return data.get(k+suffix,'')
+    style,avoid=field('style'),field('negative')
+    if not style:
+        raise ValueError('请同时填写 style 和 style_zh')
+    content=data['zh'].strip() if zh else data['resolved_positive']
+    parts=[]
+    observed=data.get('observed')
+    size=observed.get('size') if isinstance(observed,dict) else None
+    if (data['intent']=='match' and isinstance(size,(list,tuple)) and len(size)==2
+            and all(type(v) is int and v>0 for v in size)):
+        w,h=size
+        parts.append(f'请生成一张宽高比为 {w}:{h} 的图。' if zh else f'Generate one image with a width-to-height ratio of {w}:{h}.')
+    else:
+        parts.append('请生成一张图。' if zh else 'Generate one image.')
+    if style not in content:
+        parts.append(style)
+    parts.append(content)
+    if data['intent']=='match' and field('composition'):
+        parts.append(field('composition'))
+    if avoid:
+        parts.append(('请避免' if zh else 'Avoid ')+avoid.rstrip('。.')+('。' if zh else '.'))
+    result='\n\n'.join(parts)
+    if '{{' in result or '}}' in result:
+        raise ValueError('直用提示词不可含未填写的变量，请补全 variables 并写出完整中文')
+    return result
+
+
+def prepare(record,reference,palette):
+    data=dict(record)
+    data.pop("chat_en",None)
+    data.pop("chat_zh",None)
+    if reference:
+        metrics=profile(reference,palette)
+        if palette:
+            data['palette']=metrics.pop('palette')
+            data['palette_pct']=metrics.pop('palette_pct')
+        old=data.get('observed')
+        data['observed']={**(old if isinstance(old,dict) else {}),**metrics}
+        words=tone_words(metrics['tone'])
+        if words:
+            data['tone_hint']=words
+    data.setdefault('intent','match')
+    if data['intent'] not in ('match','style'):
+        raise ValueError('图片目标应为 match 或 style')
+    variables=data.get('variables')
+    def fill(m):
+        value=variables.get(m[1]) if isinstance(variables,dict) else None
+        return value.strip() if isinstance(value,str) and value.strip() else m[0]
+    prompt=TOKEN.sub(fill,data['en'].strip())
+    # Keep the editable template in JSON. en.txt is directly usable with supplied defaults.
+    data['resolved_positive']=prompt
+    if any(k in data for k in ('style_zh','negative_zh','composition','composition_zh')):
+        for k in ('style','negative','composition'):
+            for name in (k,k+'_zh'):
+                if name in data:
+                    if not isinstance(data[name],str):
+                        raise ValueError(name+' 需为字符串')
+                    data[name]=data[name].strip()
+            if bool(data.get(k))!=bool(data.get(k+'_zh')):
+                raise ValueError(k+' 需要成对提供英文和中文')
+        data['chat_en']=direct(data)
+        data['chat_zh']=direct(data,True)
+    return data
+
+
+def workflow(spec):
+    if spec.get('intent')=='style':
+        method='按用户的新主体与动作重写内容。只取参考图的色彩、线条、光影和材质。优先使用兼容的风格参考节点或 IP-Adapter 风格条件，避免用原图深度或姿态锁死构图。'
+    else:
+        method='目标是贴近原图。用户提供原图且允许使用时，保持原画幅、不裁切，优先使用兼容的图生图工作流。常规扩散模型可从 0.25–0.40 的降噪试起，构图漂移则降低。必要时用兼容的 ControlNet 线稿或深度条件辅助轮廓，IP-Adapter 辅助画风。只用当前模型支持的节点。'
+    return method+'''
+   - 没有参考图时说明纯文字复原的限制。参考图需另附，不要将素材上传至未获授权的外部服务。
+   - 正向提示以 positive 模板为准。短上下文模型优先用 short_prompt，将核心光色和主体放在前面，按实际编码器检查截断。tone_hint 仅辅助表达明暗。
+   - layout 描述原图中物件数量、遮挡和位置。坐标为百分比，原点左上，向右、向下递增。按需要用区域条件或局部重绘修正，勿把坐标串直接当提示词。
+   - 逐项核对主体占比、道具数量和相对位置，再检查线条和纹理。tone 中 luma 为 0–255 灰度均值，contrast 为标准差，bright_pct 和 dark_pct 分别统计 ≥210 和 <90 的面积百分比。luma_grid 按从左到右、从上到下排列九格。对比时先固定种子，单次只改一项；换主体后不必强求像素统计吻合。'''

@@ -1,0 +1,90 @@
+window.__ModuleLoader__.load({
+  id:'dsh-prompt-distiller',
+  factory(require) {
+    const React=require('react'), h=React.createElement, id='dsh-prompt-distiller'
+    const url='/plugins/'+id+'/settings'
+    const headers={'x-distiller':'settings','content-type':'application/json'}
+    const title=()=>'提示词蒸馏器'
+    function Icon({size=18}) {
+      return h('svg',{width:size,height:size,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.8,strokeLinejoin:'round'},
+        h('path',{d:'M3 4h18l-7 9v6l-4 2v-8z'}))
+    }
+    function Panel({close}={}) {
+      const [data,set]=React.useState(null), [msg,tell]=React.useState('读取中…')
+      const [pending,busy]=React.useState(false)
+      async function sync(save) {
+        busy(true)
+        try {
+          const res=await fetch(url,{headers,...(save?{method:'POST',body:JSON.stringify(data)}:{})})
+          const obj=await res.json()
+          if (!res.ok) throw Error(obj.error||res.status)
+          set(obj)
+          tell(save?'已保存，下次触发时生效。':'')
+        } catch (err) {tell('设置读取或保存失败 · '+err.message)}
+        finally {busy(false)}
+      }
+      React.useEffect(()=>{sync(false)},[])
+      const field=(label,key,min,max)=>h('label',{style:{display:'grid',gap:7,fontSize:14,marginBottom:18}},label,
+        h('input',{type:min?'number':'text',min,max,value:data[key],disabled:pending,
+          onChange:e=>{set({...data,[key]:min?Number(e.target.value):e.target.value});tell('尚未保存')},
+          style:{border:'1px solid #8887',padding:'10px 12px',borderRadius:8,background:'transparent',color:'inherit',font:'inherit',width:'100%',boxSizing:'border-box'}}))
+      const toggle=(key,label)=>h('label',{style:{display:'flex',gap:8,marginBottom:14,cursor:'pointer'}},
+          h('input',{type:'checkbox',checked:!!data[key],disabled:pending,onChange:e=>{set({...data,[key]:e.target.checked});tell('尚未保存')}}),label)
+      const section=name=>h('h3',{style:{fontSize:15,fontWeight:650,borderTop:'1px solid #8884',padding:'17px 0 12px',margin:0}},name)
+      return h('div',{style:{height:'100%',overflow:'auto',color:'inherit'}},
+        h('div',{style:{maxWidth:600,margin:'0 auto',padding:'22px 22px 0'}},
+          close&&h('button',{type:'button',onClick:close,'aria-label':'关闭蒸馏设置',style:{float:'right',fontSize:20}},'×'),
+          h('h2',{style:{fontWeight:680,fontSize:20}},title()),h('p',{style:{opacity:.7,fontSize:13,margin:'6px 0 20px'}},'与 Codex 共用设置 · 口令后请加空格或换行'),
+          data&&h('div',null,
+            h('label',{style:{display:'flex',gap:8,marginBottom:22}},h('input',{type:'checkbox',checked:data.enabled,disabled:pending,onChange:e=>{set({...data,enabled:e.target.checked});tell('尚未保存')}}),'启用三个口令'),
+            field('默认根目录 · 下方独立目录留空时使用','output'),
+            section('#文本#　人格与表达风格'),
+            field('文本保存目录 · 可留空','text_output'),
+            field('提取维度','novel'),
+            h('label',{style:{display:'flex',gap:16,marginBottom:18}},'文本采样',
+              h('select',{value:data.mode,style:{background:'Canvas',color:'CanvasText',borderRadius:6,padding:4},disabled:pending,onChange:e=>{set({...data,mode:e.target.value});tell('尚未保存')}},
+                h('option',{value:'auto'},'自动（长篇自适应）'),h('option',{value:'adaptive'},'自适应深度'),h('option',{value:'staged'},'固定分期'),h('option',{value:'flat'},'普通采样'))),
+            field('每人首轮取样 · 三期共用（400 至 6000）','budget',400,6000),
+            section('#图片#　画风与构图'),
+            field('图片保存目录 · 可留空','image_output'),
+            toggle('metadata','读取生成参数和工作流提示词'),toggle('palette','提取五种主色'),
+            field('图片提取维度','image'),
+            section('#视频#　动作与镜头'),
+            field('视频保存目录 · 可留空','video_output'),
+            toggle('smart_frames','优先画面变化，跳过重复帧'),
+            field('视频提取维度','video'),
+            field('每段抽帧上限（2 至 24）','frames',2,24)),
+          h('div',{style:{position:'sticky',bottom:0,padding:'12px 0',backdropFilter:'blur(20px)',display:'flex',alignItems:'center',gap:10}},
+            h('button',{type:'button',disabled:pending,onClick:()=>sync(!!data),style:{border:0,padding:'10px 20px',borderRadius:8,background:'#20675c',color:'white',cursor:'pointer',flexShrink:0}},data?'保存设置':'重新加载'),
+            h('span',{role:'status',style:{fontSize:13}},msg))))
+    }
+    function SideButton() {
+      const [show,open]=React.useState(false)
+      const drawer=React.useRef(null)
+      React.useEffect(()=>{
+        if (!show) return
+        const node=drawer.current
+        document.body.appendChild(node)
+        const esc=e=>{ if(e.key==='Escape')open(false) }
+        window.addEventListener('keydown',esc)
+        return ()=>{window.removeEventListener('keydown',esc);node.remove()}
+      },[show])
+      if(!drawer.current) drawer.current=document.createElement('div')
+      const portal=require('react-dom').createPortal
+      return h(React.Fragment,null,
+        h('button',{type:'button',title:'蒸馏设置','aria-label':'蒸馏设置',onClick:()=>open(!show),style:{cursor:'pointer',display:'inline-flex',alignItems:'center',padding:6}},h(Icon,{})),
+        show&&portal(h('aside',{'aria-label':'提示词蒸馏设置',style:{position:'fixed',right:0,top:0,bottom:0,width:'min(394px,100vw)',zIndex:10000,background:'Canvas',color:'CanvasText',boxShadow:'-8px 0 38px #0002'}},h(Panel,{close:()=>open(false)})),drawer.current))
+    }
+    function apply(ctx) {
+      function add(name,props,component) {
+        ctx.slots.inject(name,()=>ctx.slots.register({name,...props},component))
+      }
+      add('main',{key:id,inject:()=>({})},Panel)
+      add('sidebar.panellist',{id,order:62,label:title},Icon)
+      add('settings.section',{id,order:62,label:title,inject:()=>({})},Panel)
+      add('settings.section.icon',{id},Icon)
+      add('conversation.input.left',{id,key:id,order:70,inject:()=>({})},SideButton)
+    }
+    return {name:id,inject:['slots'],apply}
+  }
+})

@@ -1,0 +1,12 @@
+{
+  "name": "dsh-prompt-distiller",
+  "description": "提示词蒸馏器",
+  "version": "1.0.0",
+  "entry": {
+    "name": "dsh-prompt-distiller",
+    "inject": []
+  },
+  "client": {
+    "platform": "web"
+  }
+}

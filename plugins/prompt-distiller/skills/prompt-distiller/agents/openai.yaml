@@ -1,0 +1,4 @@
+interface:
+  display_name: "提示词蒸馏器"
+  short_description: "用三个显式口令提取文本人格、图片画风与视频动作并双语归档"
+  default_prompt: "#文本#"

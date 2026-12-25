@@ -1,0 +1,9 @@
+{
+  "id": "prompt-distiller",
+  "name": "提示词蒸馏器",
+  "version": "1.0.0",
+  "description": "侧栏管理文本人格、图片与视频蒸馏设置，查看本机提示词库。需要本机的 Prompt Distiller 和 Python。",
+  "engines": { "codexpp": 1 },
+  "renderer": ["renderer.js"],
+  "backend": { "script": "backend/main.mjs" }
+}
