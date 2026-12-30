@@ -199,10 +199,11 @@ codexPlus.extension((ctx) => {
         </div>
         <section data-for="novel">
           <label style="display:block;margin-bottom:14px">文本保存目录<input name="text_output" maxlength="300" placeholder="留空使用默认根目录下的「人格」"></label>
+          <label style="display:block;margin-bottom:14px">文本目标<select name="text_goal"><option value="auto">按本次要求</option><option value="persona">人物与关系</option><option value="style">文风仿写</option><option value="dialogue">对白与语气</option><option value="outline">叙事结构</option></select></label>
           <div class="pd-pair"><label>人格蒸馏模式<select name="mode"><option value="auto">自动 · 长篇加深</option><option value="adaptive">自适应深度</option><option value="staged">固定分期</option><option value="flat">普通采样</option></select></label>
           <label>每人首轮取样字数<input name="budget" type="number" min="400" max="6000" required></label></div>
           <label>文本提取重点<input name="novel" maxlength="300" required></label>
-          <div class="pd-line"><small>支持粘贴、TXT、Markdown 和 EPUB。多人文本先选人，普通文本可提取表达风格。</small></div>
+          <div class="pd-line"><small>支持粘贴、TXT、Markdown、EPUB、DOCX、文字 PDF、SRT 和 VTT。提取人物时可分期选人。</small></div>
         </section>
         <section data-for="image" hidden>
           <label style="display:block;margin-bottom:14px">图片保存目录<input name="image_output" maxlength="300" placeholder="留空使用默认根目录下的「图片」"></label>
@@ -210,24 +211,35 @@ codexPlus.extension((ctx) => {
             <label>目标模型<select name="target_model"><option value="auto">通用 · 按本次要求</option><option value="krea2">Krea 2</option><option value="moss">MOSS Image</option><option value="sdxl">SDXL</option></select></label>
             <label>提取范围<select name="image_scope"><option value="auto">按本次要求</option><option value="match">贴近原图</option><option value="style">纯画风</option><option value="character">纯角色</option><option value="replace">替换主体或场景</option></select></label>
           </div>
+          <label style="display:block;margin-bottom:14px">多图处理<select name="multi_image"><option value="auto">按本次要求</option><option value="separate">逐张独立提取</option><option value="common">只取共同画风</option><option value="mix">分图指定角色和画风</option></select></label>
           <div class="pd-line"><label class="pd-switch"><input name="local_loras" type="checkbox">按底模筛选本地 LoRA</label>
-          <label class="pd-switch"><input name="bailian_review" type="checkbox">百炼复审文字</label></div>
-          <small>当前对话负责看图。开启复审后，每次将中英文提示词发给 DeepSeek 1214，可能计费。原图不发给百炼。</small>
+          <label class="pd-switch"><input name="bailian_review" type="checkbox">自动复审图片提示词</label></div>
+          <div class="pd-pair"><label>复审服务<select name="review_provider"><option value="bailian" data-model="deepseek-v4.1-flash-1214" data-key="DASHSCOPE_API_KEY">阿里百炼</option><option value="openai" data-model="gpt-4.1-mini" data-key="OPENAI_API_KEY">OpenAI</option><option value="anthropic" data-model="claude-sonnet-4-6" data-key="ANTHROPIC_API_KEY">Claude</option><option value="gemini" data-model="gemini-2.5-flash" data-key="GEMINI_API_KEY">Gemini</option><option value="deepseek" data-model="deepseek-chat" data-key="DEEPSEEK_API_KEY">DeepSeek 官方</option><option value="zhipu" data-model="glm-4-flash" data-key="ZHIPU_API_KEY">智谱</option><option value="moonshot" data-model="moonshot-v1-8k" data-key="MOONSHOT_API_KEY">Kimi</option><option value="doubao" data-model="" data-key="ARK_API_KEY">豆包 / 火山方舟</option><option value="siliconflow" data-model="Qwen/Qwen3-32B" data-key="SILICONFLOW_API_KEY">硅基流动</option><option value="openrouter" data-model="openai/gpt-4.1-mini" data-key="OPENROUTER_API_KEY">OpenRouter</option><option value="custom" data-model="" data-key="PD_REVIEW_API_KEY">自定义兼容接口</option></select></label>
+          <label>模型 ID<input name="review_model" maxlength="128" autocomplete="off"></label></div>
+          <small class="pd-key-info"></small>
+          <small style="display:block;margin-top:6px">由当前对话看图。外部复审只发送提示词文字，可能计费。切换服务后需重新勾选自动复审。</small>
           <label style="display:block;margin-top:14px">图片提取重点<input name="image" maxlength="300" required></label>
           <small>把 ComfyUI.md 交给 AI，替换主体或场景生成同风格图片。</small><div class="pd-line"><label class="pd-switch"><input name="palette" type="checkbox">统计主色</label>
           <label class="pd-switch"><input name="metadata" type="checkbox">读取内嵌生成参数</label></div>
         </section>
         <section data-for="video" hidden>
           <label style="display:block;margin-bottom:14px">视频保存目录<input name="video_output" maxlength="300" placeholder="留空使用默认根目录下的「视频」"></label>
+          <label style="display:block;margin-bottom:14px">视频目标<select name="video_goal"><option value="full">动作、镜头与画风</option><option value="motion">主体动作</option><option value="camera">运镜与构图</option><option value="shots">逐镜分镜</option></select></label>
           <div class="pd-pair"><label>抽帧上限（2 至 24）<input type="number" name="frames" min="2" max="24" required></label>
           <label class="pd-switch"><input name="smart_frames" type="checkbox">智能选帧</label></div>
-          <label>视频提取重点<input name="video" maxlength="300" required></label><small>ComfyUI.md 可携带动作时间轴和运镜说明。</small>
+          <label class="pd-switch" style="margin-bottom:14px"><input name="contact_sheet" type="checkbox">生成带时间码的抽帧总览</label>
+          <label>视频提取重点<input name="video" maxlength="300" required></label><small>可附 SRT 或 VTT 字幕。提供分镜时间段时另存分镜表和 SRT 镜头说明。</small>
         </section>
       </fieldset>
       <footer><span role="status">正在读取…</span><button type="button" class="pd-retry" hidden>重新读取</button><button type="submit" disabled>保存设置</button></footer>
     </form>
     <div class="pd-line"><strong>本机提示词库</strong><button type="button" class="pd-load">查看最近记录</button></div>
-    <div class="pd-history"></div>`;
+    <div class="pd-pair">
+      <label>搜索标题或中英文内容<input type="search" class="pd-query" maxlength="100" placeholder="输入关键词后按回车"></label>
+      <label>分类<select class="pd-category"><option value="">全部</option><option>文本</option><option>图片</option><option>视频</option></select></label>
+    </div>
+    <div class="pd-history"></div>
+    <div class="pd-line pd-pages" hidden><button class="pd-prev" type="button">上一页</button><button class="pd-next" type="button">下一页</button></div>`;
     container.replaceChildren(root);
     const $ = s => root.querySelector(s);
     const form = $('form'), status = $('[role=status]'), submit = $('[type=submit]');
@@ -246,6 +258,23 @@ codexPlus.extension((ctx) => {
       const panel = e.target.closest('[data-for]');
       if (panel && form.querySelector(':invalid:not(fieldset)') === e.target) choose(panel.dataset.for);
     },true);
+    const provider = form.elements.review_provider;
+    const model = form.elements.review_model;
+    function showProvider() {
+      const opt = provider.selectedOptions[0];
+      if (!opt) return;
+      model.placeholder = opt.dataset.model || '必填 · 模型或接入点 ID';
+      model.required = !opt.dataset.model;
+      $('.pd-key-info').textContent = provider.value === 'bailian' ?
+        '可沿用百炼联网插件的加密凭据，或配置 DASHSCOPE_API_KEY。' :
+        provider.value === 'custom' ? '环境变量 PD_REVIEW_URL 填完整接口地址，PD_REVIEW_API_KEY 填密钥。本机可免密。' :
+        '密钥使用环境变量 ' + opt.dataset.key + '，请勿填入模型 ID。';
+    }
+    provider.onchange = () => {
+      model.value = '';
+      form.elements.bailian_review.checked = false;
+      showProvider();
+    };
     form.oninput = () => { status.textContent = '有未保存的更改'; };
     async function apply(data) {
       retry.hidden = true;
@@ -257,8 +286,10 @@ codexPlus.extension((ctx) => {
           if (el.type === 'checkbox') el.checked = result[el.name];
           else el.value = result[el.name];
         }
+        showProvider();
         status.textContent = data ? '已保存，下次提取生效' : '';
         $('.pd-history').replaceChildren();
+        $('.pd-pages').hidden = true;
       } catch (err) {
         status.textContent = message(err);
         if (!data) {
@@ -277,25 +308,111 @@ codexPlus.extension((ctx) => {
       apply(data);
     };
     const load = $('.pd-load'), history = $('.pd-history');
-    load.onclick = async () => {
-      load.disabled = true;
-      history.textContent = '正在读取…';
+    const query=$('.pd-query'), filter=$('.pd-category');
+    let page=1, request=0;
+    function copyButton(text, label) {
+      const btn=document.createElement('button');
+      btn.type='button';
+      btn.textContent=label;
+      btn.onclick=async () => {
+        try {
+          await navigator.clipboard.writeText(text);
+          btn.textContent='已复制';
+        } catch {
+          const area=document.createElement('textarea');
+          area.readOnly=true;
+          area.value=text;
+          btn.after(area);
+          area.focus();
+          area.select();
+          area.onblur=()=>area.remove();
+          btn.textContent='已选中，按 Ctrl+C';
+        }
+        setTimeout(()=>{btn.textContent=label;},1600);
+      };
+      return btn;
+    }
+    function addTemplate(block,card) {
+      // Only expose editable content slots. User-supplied values are always plain text.
+      const pattern=/\{\{\s*([\w.-]+)\s*\}\}/g;
+      const keys=[...new Set([...(card.template||'').matchAll(pattern)].map(m=>m[1]))];
+      const names=new Map([['subject','主体'],['action','动作'],['scene','场景']]);
+      if (!keys.length || keys.some(k=>!names.has(k))) return;
+      const fields=new Map(), group=document.createElement('div');
+      group.className='pd-pair';
+      const out=document.createElement('div'), actions=document.createElement('div');
+      const reset=document.createElement('button');
+      reset.type='button';
+      reset.textContent='还原变量';
+      function sync() {
+        const complete=keys.every(k=>fields.get(k).value.trim());
+        out.textContent=card.template.replace(pattern,(_,k)=>fields.get(k).value.trim() || '{{'+k+'}}');
+        actions.replaceChildren(reset);
+        if (complete) actions.append(copyButton(out.textContent,'复制新提示词'));
+      }
+      for (const k of keys) {
+        const label=document.createElement('label'),input=document.createElement('input');
+        label.textContent=names.get(k)+' · 英文';
+        input.type='text';
+        input.autocomplete='off';
+        input.oninput=sync;
+        fields.set(k,input);
+        label.append(input);
+        group.append(label);
+      }
+      reset.onclick=()=>{
+        for (const [k,field] of fields) field.value=card.values?.[k]||'';
+        sync();
+      };
+      reset.onclick();
+      const note=document.createElement('small');
+      note.textContent='试换英文模板变量，仅更新下方预览，原记录不变。';
+      out.className='pd-rendered';
+      block.append(note,group,out,actions);
+    }
+    async function search(next=1) {
+      const id=++request;
+      load.disabled=true;
+      $('.pd-pages').hidden=true;
+      history.textContent='正在读取…';
       try {
-        const cards = await ctx.backend.call('recent');
-        history.textContent = cards.length ? '最近 30 份的中英文预览，每种语言最多 4000 字' : '已保存的目录中还没有记录。';
+        const options={query:query.value,category:filter.value,page:next};
+        const cards=await ctx.backend.call('recent',options);
+        if (id!==request) return;
+        page=next;
+        history.textContent=cards.length ? '第 '+page+' 页 · '+cards.length+' 份，展开可复制全文' : '没有匹配记录。';
         for (const c of cards) {
-          const block = document.createElement('details');
-          for (const [tag,text] of [['summary',c.date+' · '+c.category+'　'+c.title],['div',c.en],['div',c.zh]]) {
-            const node = document.createElement(tag);
-            node.textContent = text;
+          const block=document.createElement('details');
+          const heading=document.createElement('summary');
+          heading.textContent=c.date+' · '+c.category+'　'+c.title;
+          block.append(heading);
+          const row=document.createElement('div');
+          row.className='pd-line';
+          for (const [label,value] of [['复制中文',c.zh],['复制英文',c.en],['复制画风',c.style],['复制短版',c.short],['复制负向词',c.negative]]) {
+            if (value) row.append(copyButton(value,label));
+          }
+          block.append(row);
+          addTemplate(block,c);
+          for (const value of [c.zh,c.en]) {
+            const node=document.createElement('div');
+            node.textContent=value;
             block.append(node);
           }
           history.append(block);
         }
-        load.textContent = '刷新记录';
-      } catch (err) { history.textContent = message(err); }
-      finally { load.disabled = false; }
-    };
+        $('.pd-pages').hidden=page===1 && cards.length<30;
+        $('.pd-prev').disabled=page===1;
+        $('.pd-next').disabled=cards.length<30;
+        load.textContent='刷新记录';
+      } catch (err) { if (id===request) history.textContent=message(err); }
+      finally { if (id===request) load.disabled=false; }
+    }
+    load.onclick=()=>search();
+    filter.onchange=()=>search();
+    query.onkeydown=e=>{ if(e.key==='Enter' && !e.isComposing) search(); };
+    query.onsearch=()=>{ if(!query.value) search(); };
+    $('.pd-prev').onclick=()=>search(page-1);
+    $('.pd-next').onclick=()=>search(page+1);
     await apply();
   }
 

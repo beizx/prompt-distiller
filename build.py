@@ -34,7 +34,7 @@ with zipfile.ZipFile(OUT/'Prompt-Distiller-Windows.zip','w',zipfile.ZIP_DEFLATED
         for p in folder.rglob('*'):
             if p.is_file() and '__pycache__' not in p.parts:
                 z.write(p,p.relative_to(ROOT))
-    for p in (bundle,ROOT/'README.md',ROOT/'install.ps1',ROOT/'install_sidebar.py',ROOT/'Settings.cmd',ROOT/'示例小说.txt'):
+    for p in (bundle,ROOT/'README.md',ROOT/'CHANGELOG.md',ROOT/'install.ps1',ROOT/'install_sidebar.py',ROOT/'Settings.cmd',ROOT/'示例小说.txt'):
         if p.exists():
             z.write(p,p.relative_to(ROOT))
 archive=OUT/'Prompt-Distiller-Windows.zip'

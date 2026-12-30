@@ -70,7 +70,11 @@ async function readCard(dir) {
   return card;
 }
 
-async function recent() {
+async function recent(options) {
+  const {query='',category:filter='',page=1} = options || {};
+  if (typeof query !== 'string' || query.length>100 || !Number.isSafeInteger(page) || page<1)
+    throw new Error('无效检索条件');
+  const needle = query.trim().toLowerCase();
   const { output, text_output, image_output, video_output } = await run('settings');
   const files = [];
   const locations = [text_output || join(output, '人格'), image_output || join(output, '图片'), video_output || join(output, '视频')];
@@ -89,12 +93,22 @@ async function recent() {
     } catch (e) { if (!['ENOENT','EACCES','EPERM'].includes(e.code)) throw e; }
   }
   const cards = [];
-  for (const { name, dir } of files.sort((a,b) => b.name.localeCompare(a.name)).slice(0,30)) {
+  let skip=(page-1)*30;
+  for (const { name, dir } of files.sort((a,b) => b.name.localeCompare(a.name))) {
     try {
-      const {title, en, zh, kind} = await readCard(dir);
+      const {title,en,zh,kind,style,negative,short_prompt,variables,editable_positive} = await readCard(dir);
       const category = labels.get(kind);
-      if (category && [title, en, zh].every(t => typeof t === 'string'))
-        cards.push({ category, date: name.slice(0,8), title: title.slice(0,150), en: kind === 'image' ? en : en.slice(0,4000), zh: kind === 'image' ? zh : zh.slice(0,4000) });
+      if (!category || (filter && category !== filter) || ![title,en,zh].every(t => typeof t === 'string')) continue;
+      if (needle && ![title,en,zh,style,negative].some(t => typeof t==='string' && t.toLowerCase().includes(needle))) continue;
+      if (skip>0) { skip--; continue; }
+      const template=typeof editable_positive==='string'?editable_positive:'';
+      const values={};
+      for (const key of ['subject','action','scene']) {
+        if (typeof variables?.[key]==='string') values[key]=variables[key];
+      }
+      cards.push({ template,values,short:typeof short_prompt==='string'?short_prompt:'',category,date:name.slice(0,8),title:title.slice(0,150),en,zh,
+        style:typeof style==='string'?style:'',negative:typeof negative==='string'?negative:'' });
+      if (cards.length>=30) break;
     } catch { /* A partially written or damaged card must not block the library. */ }
   }
   return cards;

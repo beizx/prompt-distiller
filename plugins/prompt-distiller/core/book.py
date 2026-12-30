@@ -64,7 +64,15 @@ def epub(path):
 def read(path):
     if path.stat().st_size > LIMIT:
         raise ValueError('单卷上限为 64 MiB')
-    if path.suffix.lower() == '.epub':
+    import material
+    ext=path.suffix.lower()
+    if ext=='.docx':
+        raw=material.docx(path)
+    elif ext=='.pdf':
+        raw=material.pdf(path)
+    elif ext in ('.srt','.vtt'):
+        raw='\n'.join(line for _,_,line in material.subtitles(path))
+    elif ext=='.epub':
         raw = '\n'.join(epub(path))
     elif path.suffix.lower() in ('.txt','.md','.markdown'):
         b = path.read_bytes()
@@ -76,7 +84,7 @@ def read(path):
             except UnicodeDecodeError:
                 raw = b.decode('gb18030')
     else:
-        raise ValueError('请指定 TXT、Markdown 或 EPUB 文件')
+        raise ValueError('请指定 TXT、Markdown、EPUB、DOCX、文字 PDF、SRT 或 VTT 文件')
     text = unicodedata.normalize('NFKC',raw).replace('•','·').replace('・','·')
     if not text.strip():
         raise ValueError('未读到正文')

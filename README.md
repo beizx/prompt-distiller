@@ -1,90 +1,131 @@
 # 提示词蒸馏器 · Prompt Distiller
 
-[下载 Windows 安装包](https://github.com/beizx/prompt-distiller/releases/latest/download/Prompt-Distiller-Windows.zip) · [SHA-256 校验值](https://github.com/beizx/prompt-distiller/releases/latest/download/SHA256SUMS.txt) · [版本记录](https://github.com/beizx/prompt-distiller/releases)
+[下载 Windows 安装包](https://github.com/beizx/prompt-distiller/releases/latest/download/Prompt-Distiller-Windows.zip) · [SHA-256 校验值](https://github.com/beizx/prompt-distiller/releases/latest/download/SHA256SUMS.txt) · [v1.3.0 版本说明](CHANGELOG.md) · [历史版本](https://github.com/beizx/prompt-distiller/releases)
 
 在聊天消息开头输入 `#文本#`、`#图片#` 或 `#视频#`，从作品中提取人物性格、画面风格或动作与运镜，保存中英文提示词。支持 Codex、Codex++ 侧栏和 DeepSeek Harness（DSH）。
 
-## v1.1.0 · 图片精细反推
+**v1.3.0** 可以从 DOCX、文字 PDF 和字幕提炼文风，组合多张参考图的画法与构图，按片段导出双语分镜。Codex++ 侧栏可搜索旧提示词、修改英文模板变量并复制预览。需要第二个模型校对时，可在 10 个服务预设和自定义接口中选择。
 
-在图片页选择底模和提取范围。默认由当前对话看图，单次文字要求优先。纯画风、纯角色保存独立片段，替换主体或场景时使用完整模板。Krea 2、MOSS Image 和 SDXL 调整 ComfyUI 正向词组织方式，适配效果需实际出图判断。
+[首次安装](#首次安装) · [更新已有安装](#更新已有安装) · [口令示例](#口令示例) · [可切换复审服务](#可切换复审服务) · [命令行示例](#命令行示例) · [文件和隐私](#文件和隐私)
 
-- `#图片# 只提取画风，用 Krea 2，百炼复审` 可单次请求文字校对。常开开关会让宿主每次尝试复审一次，可能计费。宿主必须支持图片和本地命令。失败时继续本地保存。
-- `#图片# 第一张是参考，第二张是成图，只修画法` 会引导宿主对照两图与本地测量，记录偏差并另存提示词。不会自动排队生成图片。
-- 本地 LoRA 只按文件名筛选候选，不加载、下载或保证兼容。默认目录为用户目录下 ComfyUI/ComfyUI_windows_portable/ComfyUI/models/loras，也可用 COMFYUI_ROOT 指向包含 models 的目录。
-- 百炼使用北京兼容接口 deepseek-v4.1-flash-1214。优先读取 DASHSCOPE_API_KEY 或 BAILIAN_API_KEY，可用 DASHSCOPE_WORKSPACE 指定工作空间。否则在 Windows 使用已开启付费模式的 Codex++ 百炼联网插件本机加密配置。仅发送提示词相关文字与主体、动作、场景变量，可能包含人物描述。不会打包原图、工作流或文件名。调用独立计费，联网插件的用量表可能未包含。代金券以百炼账单为准。
-- CLI `review 草稿.json --once` 仅在本次明确同意时使用。建议由宿主对照图片确认后再保存。仅执行 save 不会触发网络请求。
+当前对话负责理解素材、撰写提示词。插件在本机读取、测量、抽帧和归档。**外部复审默认关闭**，启用后会把提炼的文字草稿发给所选服务，可能产生费用。宿主本身的文件上传、权限和计费规则照常生效。
 
-## 保留功能
-
-- **文本**　从小说、访谈或聊天记录中提取人物个性和表达习惯。长篇可先选人物，再按时期或章节生成独立的中英文人格卡。
-- **图片**　提取画法、配色、构图和主体细节。中文和英文提示词都能直接发给聊天 AI 生图，也可以对照原图和生成图分析偏色与明暗差异。
-- **视频**　通过抽帧分析主体动作、节奏和运镜。图片和视频均附有供 AI 操作 ComfyUI 的说明。
-- **提示词库**　三类素材可分别指定保存目录。在 Codex++ 侧栏可调整设置、查看最近记录，也能隐藏入口和拖动排序。
-
-## 使用速查
+## 生成的文件
 
 | 口令 | 示例 | 每次保存的内容 |
 |---|---|---|
 | `#文本#` | `#文本# @访谈.md 提取受访者的表达风格` | 每个人物或文风一份 `中文.md` 和一份 `English.md`，分期变化与原文定位合并在文档内 |
 | `#图片#` | `#图片# @参考.png 保留画风，主体可替换` | `ComfyUI.md`、`en.txt`、`zh.txt`、`prompt.json` |
-| `#视频#` | `#视频# @片段.mp4 分析动作和运镜` | 同图片，`ComfyUI.md` 可附带分秒动作和镜头说明 |
+| `#视频#` | `#视频# @片段.mp4 分析动作和运镜` | 同图片，分镜包含有效时间和双语描述时另存 `分镜.md` 和 `分镜说明.srt` |
 
-每种类型都可以指定独立保存目录。也可用 `#小说#` 触发文本提取。
+## 首次安装
+
+需要 Windows、Python 3.10+ 和能运行本地命令的 Codex 或 DeepSeek Harness。使用图片和视频时，宿主模型还需能看图。
+
+1. 下载页首的 Windows ZIP 和校验文件，运行 `Get-FileHash .\Prompt-Distiller-Windows.zip -Algorithm SHA256`，确认结果与 `SHA256SUMS.txt` 一致。解压到 `%LOCALAPPDATA%\Programs\Prompt-Distiller`，确保该目录下直接包含 `install.ps1` 和 `.agents`。注册后保留此目录。
+
+   也可保存并检查[下载脚本](https://raw.githubusercontent.com/beizx/prompt-distiller/main/download.ps1)，运行 `.\download.ps1` 自动完成上一步。该脚本遇到已有安装会停止。GitHub 自动生成的 Source code 压缩包需要先运行 `python -X utf8 build.py` 才能安装 DSH。
+2. 在解压后的目录打开 PowerShell，按下表选择一条命令。安装 DSH 桌面版前，请先启动过一次 DSH，再完全退出，包括托盘。
+
+| 已安装的宿主 | 安装命令 |
+|---|---|
+| Codex 或 Codex++ | `.\install.ps1 -Target codex` |
+| DSH 桌面版 | `.\install.ps1 -Target desktop` |
+| DSH 网页版 | `.\install.ps1 -Target web` |
+| Codex 和 DSH 桌面版 | `.\install.ps1 -Target both` |
+
+Codex++ 如需侧栏，再运行 `python -X utf8 install_sidebar.py`，按下文说明热重载拓展。
+
+`both` 依次安装两个宿主，第二步出错时只需重试对应目标。若终端限制执行脚本，可在此目录逐条执行所需命令。
+
+```powershell
+codex plugin marketplace add .
+codex plugin add prompt-distiller@distiller-local
+dsh plugin --profile desktop add (Resolve-Path '.\dist\dsh-prompt-distiller-1.3.0.tgz').Path --ignore-scripts
+```
+
+Codex 重新打开会话，在 CLI 输入 `/hooks`，检查 prompt-distiller 的 UserPromptSubmit 命令。按 [官方说明](https://developers.openai.com/codex/hooks) 审阅并信任后自动口令才会工作。命令从插件的 core 目录运行 pd.py hook，检查当前用户文本开头。未信任时只能依赖技能是否被选中。若宿主要求对项目目录外的输出授权，请选一个允许写入的保存路径或按宿主提示授权。
+
+DSH 重新打开后检查插件是否启用，点左侧的「提示词蒸馏器」。Codex 版用随包的 Settings.cmd 打开本地设置窗口，两个入口共用同一份设置。
+
+### 依赖和验证
+
+- 读取 TXT、Markdown、EPUB、DOCX 和字幕只需 Python 标准库。图片和视频使用 `python -m pip install pillow opencv-python`，读取文字 PDF 使用 `python -m pip install pymupdf`。
+- 在安装目录运行 `python -X utf8 -B .\plugins\prompt-distiller\core\pd.py scan .\示例小说.txt`，应返回 4 名候选。打开新会话，附上同一文件并发送 `#文本# 列出人物`，再发送 `#文本# 选 1`。
+- 查看启用状态时，Codex 用 `codex plugin list --marketplace distiller-local`，DSH 桌面版用 `dsh plugin --profile desktop list`。
+
+## 更新已有安装
+
+1. 先关闭 DSH（包括托盘）和独立设置窗口。下载并校验新版 Windows ZIP，暂存到空目录，确认其中的 Codex、Codex++ 和 DSH 均为 1.3.0。
+2. 备份原安装目录。将新版文件合并到原安装位置，保留旧版 DSH 安装包直到升级完成。请勿将 ZIP 覆盖到开发用的 Git 仓库。下载脚本遇到已有目录会退出。
+3. 在原安装位置重新执行上方对应的安装命令。使用安装脚本更新 Codex 时，已有的旧版蒸馏器侧栏会同步更新，保留原开关状态。更新后在 Codex++ 中热重载拓展。重开宿主，检查插件版本、口令和保存位置。
+4. 设置和提示词库独立于安装包。新版本默认沿用旧路径，修改保存位置前无需迁移历史记录。
+
+## Codex++ 侧栏（可选）
+
+安装上面的 Codex 插件 1.3.0 后，运行 `python -X utf8 install_sidebar.py`。在 Codex++ 管理页点「热重载拓展」。打开「自定义侧边栏」，在下方 Codex++ 分组勾选「提示词蒸馏器」，拖动右侧手柄或聚焦后按上下键。勾选状态与组内位置在当前客户端本地保存。隐藏入口不会关闭聊天口令。
+
+点击入口编辑三类提取设置，保存后与原独立窗口共用配置。点击「查看最近记录」、选择分类或输入关键词按回车后读取本地归档。若安装了「隐藏 Codex++ 侧栏按钮」，只对蒸馏器入口单独放行。可在拓展管理器停用或移除「提示词蒸馏器」，不会删除本地提示词库。
+
+侧栏适配 Codex++ 2.9.19 的自定义分组，升级后若分组结构有变化，可用 Settings.cmd。复测需要本机 Edge、Node、Python Playwright 和本项目源码。将环境变量 CODEXPP_SOURCE 指向 BigPizzaV3/CodexPlusPlus v2.9.19 源码目录，运行 `python -X utf8 -B tests/sidebar.py`。测试在独立页面加载该版本侧栏函数，模拟页面注册和消息桥接，使用真实后端与临时配置。
+
+如果设置页空白或提示找不到 pd.py，请先确认 Codex 插件已安装并启用。在解压目录运行 `python -X utf8 install_sidebar.py --update-existing`，然后在 Codex++ 管理页点「热重载拓展」，重新打开蒸馏器。原设置和提示词库无需搬动。
 
 ## 换电脑时发给 AI
 
 > 请从 https://github.com/beizx/prompt-distiller 下载最新版提示词蒸馏器，按 README 校验并解压到 Windows 当前用户的固定目录。检查已有的 Codex、Codex++ 和 DeepSeek Harness，只给已安装的宿主安装对应插件。保留已有设置和提示词库，用示例小说验证，告诉我还需要手动确认的步骤。
 
-### 下载约定
-
-1. 新装统一使用 `%LOCALAPPDATA%\Programs\Prompt-Distiller`。程序根目录直接包含 `install.ps1` 和 `.agents`。安装后保留该目录，避免在下载目录、临时目录或带版本号的目录内注册插件。
-2. [下载脚本](https://raw.githubusercontent.com/beizx/prompt-distiller/main/download.ps1) 保存到本地并检查后，在 PowerShell 运行 `.\download.ps1`。脚本只下载、校验 SHA-256 和解压，遇到已有安装会停止。手动下载时使用上方同名 ZIP 和校验文件，核对 `Get-FileHash .\Prompt-Distiller-Windows.zip -Algorithm SHA256` 后再解压。GitHub 的 Source code 压缩包需要先运行 `python -X utf8 build.py` 才能安装 DSH。
-3. 运行 `Set-Location -LiteralPath "$env:LOCALAPPDATA\Programs\Prompt-Distiller"` 进入固定目录，按下方说明选择宿主。Codex++ 需要先安装 Codex 插件，再运行侧栏安装脚本。仅下载时到第 2 步结束。
-4. 安装后运行 `python -X utf8 -B .\plugins\prompt-distiller\core\pd.py scan .\示例小说.txt`，预期返回 4 个候选。Codex 用 `codex plugin list --marketplace distiller-local` 检查启用状态，DSH 桌面版用 `dsh plugin --profile desktop list` 检查。最后在新会话用示例小说测试口令。
-
 换机后如需沿用旧数据，请单独迁移 `%USERPROFILE%\.prompt-distiller\settings.json` 和原提示词库，重新检查保存路径。公开下载包不含个人数据。
 
-适用 Windows、Python 3.10+ 和带本地命令执行能力的 Codex 或 DeepSeek Harness。小说索引使用 Python 标准库。图片元数据和视频抽帧需要 Pillow、opencv-python。默认不开启百炼复审。提示词由当前会话的模型生成，宿主的计费、上传和权限规则照常生效。
+## 口令示例
 
-## 更新已有安装
+口令写在第一行开头，后接空格、换行或直接结束。每次只用一种口令。附件不可直接访问时请给出对应的本地文件路径，路径包含空格时用引号。优先用文件路径处理长书，避免宿主在插件运行前把附件全文放入会话。
 
-1. 先关闭 DSH（包括托盘）和独立设置窗口。下载并校验新版 Windows ZIP，暂存到空目录，确认其中的 Codex、Codex++ 和 DSH 均为 1.1.0。
-2. 备份原安装目录。将新版文件合并到原安装位置，保留旧版 DSH 安装包直到升级完成。请勿将 ZIP 覆盖到开发用的 Git 仓库。下载脚本遇到已有目录会退出。
-3. 在原安装位置重新执行下方对应的安装命令。使用安装脚本更新 Codex 时，已有的旧版蒸馏器侧栏会同步更新，保留原开关状态。更新后在 Codex++ 中热重载拓展。重开宿主，检查插件版本、口令和保存位置。
-4. 设置和提示词库独立于安装包。新版本默认沿用旧路径，修改保存位置前无需迁移历史记录。
+| 想做的事 | 附上对应文件，发送以下口令 |
+|---|---|
+| 提炼写作手法 | `#文本# 提炼这份 DOCX 的视角、句式和转折，给出可直接使用的双语写作规则` |
+| 核对人物差异 | `#文本# 分析人物对不同对象的称呼、底线和触发反应，保留出处` |
+| 对话风格 | `#文本# 从字幕提炼对白节奏与潜台词，不根据字幕猜动作` |
+| 多图画风 | `#图片# 只取这三张图共同的画法，排除各自的角色和道具` |
+| 分图取材 | `#图片# 第一张取角色，第二张取笔触，第三张取构图` |
+| 局部细节 | `#图片# 只分析左上四分之一画面的线条和用色` |
+| 运镜拆解 | `#视频# 只看第 5 到 12 秒，区分人物位移和镜头变化` |
+| 导出分镜 | `#视频# 结合所附字幕按镜头整理动作、景别和连续性，导出双语分镜与 SRT 镜头说明` |
 
-## 安装
+设置页可以分别指定文本目标、多图处理方式和视频目标。当次明确要求优先。对文本和视频的外部文字复审需本次明确指定，例如“请用已选的百炼服务复审这份双语草稿”。图片自动复审开关不会开启其他类型的复审。复审可能计费，提交前请确认提炼内容可以与该服务共享。
 
-在解压后的固定目录中打开 PowerShell，按需要运行一条。安装 DSH 桌面版插件前，请先启动过一次 DSH，再完全退出，包括托盘。只使用 Codex 时无需安装 DSH。
+### 文件与分析范围
 
-```powershell
-.\install.ps1 -Target both
-.\install.ps1 -Target codex
-.\install.ps1 -Target desktop
-.\install.ps1 -Target web
-```
+- 文本支持 TXT、Markdown、EPUB、DOCX 正文与表格、文字 PDF、SRT 和 WebVTT。PDF 功能可选安装 `python -m pip install pymupdf`。扫描件需先 OCR。句段长度和引号占比是观察线索，不能确定说话人。偏移从归一化正文的 0 开始，PDF 页码按取样起点标记。
+- 多图对照一次 2–8 张。按图统计明暗和色彩，近似共有色取各图占比至少 3% 且 RGB 距离不超过 38 的主色。局部范围按左、上、右、下百分比指定。透明图忽略透明度通道小于 16/255 的像素。
+- 视频可关闭带时间码的抽帧总览。按特征点跟踪估计的只是画面特征位移与缩放，快速动作、遮挡、闪光或长间隔都会影响结果。可附 SRT/VTT，按原片时间对齐，每次至多 120 条、6000 字，超出时分段读取。不会自动转写音轨。草稿含有效的 `shots` 数组时额外生成 `分镜.md` 和 `分镜说明.srt`，时间从原片起点计算。SRT 内容为中文镜头说明。
+- Codex++ 的本机提示词库可按分类与关键词检索，每页 30 份，单文件上限 256 KiB。展开后可复制中英文、画风、短版或负向词。新版记录如果有主体、动作、场景变量，可修改英文变量并复制预览。预览不写回原记录，不会同步改写中文。
+- 图片和视频保存后检查未填变量与相同的正负短语，警告供人工核对。原有的直用图片提示词仍要求补全变量。
 
-both 安装 Codex 和 DSH Desktop。两步独立执行，第二步出错时只需重试对应目标。Web 版用 web。若终端限制执行脚本，可在此目录逐条执行所需命令。
+## 可切换复审服务
 
-```powershell
-codex plugin marketplace add .
-codex plugin add prompt-distiller@distiller-local
-dsh plugin --profile desktop add (Resolve-Path '.\dist\dsh-prompt-distiller-1.1.0.tgz').Path --ignore-scripts
-```
+在图片设置中选择复审服务，独立设置窗口使用「复审」页。当前对话负责看图，外部模型只接收文字草稿。默认沿用百炼，自动复审默认关闭。切换服务时会清除原模型 ID 并关闭自动复审。保存后可用 `#图片# 提取画风，请用已选外部模型复审` 单次调用。失败时不会转发给其他服务。
 
-Codex 重新打开会话，在 CLI 输入 `/hooks`，检查 prompt-distiller 的 UserPromptSubmit 命令。按 [官方说明](https://developers.openai.com/codex/hooks) 审阅并信任后自动口令才会工作。命令从插件的 core 目录运行 pd.py hook，检查当前用户文本开头。未信任时只能依赖技能是否被选中。若宿主要求对项目目录外的输出授权，请选一个允许写入的保存路径或按宿主提示授权。
+| 服务 | 默认模型或填写要求 | 密钥环境变量 |
+|---|---|---|
+| 阿里百炼 | deepseek-v4.1-flash-1214 | DASHSCOPE_API_KEY |
+| OpenAI | gpt-4.1-mini | OPENAI_API_KEY |
+| Claude | claude-sonnet-4-6 | ANTHROPIC_API_KEY |
+| Gemini | gemini-2.5-flash | GEMINI_API_KEY |
+| DeepSeek 官方 | deepseek-chat | DEEPSEEK_API_KEY |
+| 智谱 | glm-4-flash | ZHIPU_API_KEY |
+| Kimi | moonshot-v1-8k | MOONSHOT_API_KEY |
+| 豆包 / 火山方舟 | 填写模型或接入点 ID | ARK_API_KEY |
+| 硅基流动 | Qwen/Qwen3-32B | SILICONFLOW_API_KEY |
+| OpenRouter | openai/gpt-4.1-mini | OPENROUTER_API_KEY |
+| 自定义兼容接口 | 填写模型或接入点 ID | PD_REVIEW_API_KEY |
 
-DSH 重新打开后检查插件是否启用，点左侧的「提示词蒸馏器」。Codex 版用随包的 Settings.cmd 打开本地设置窗口，两个入口共用同一份设置。缺少媒体模块时可运行 `python -m pip install pillow opencv-python`。
+模型名称可换为账号实际开通的文本模型。预设不保证所有区域都能调用。请在系统用户环境变量中设置对应密钥并重启宿主，不要将密钥粘贴到模型 ID。百炼可继续使用现有加密凭据。
 
-## Codex++ 侧栏（可选）
+自定义服务需另设 `PD_REVIEW_URL`，填写可信的完整 HTTPS Chat Completions 地址。本机服务可用 `http://127.0.0.1:1234/v1/chat/completions`，支持免密。Claude 使用 Messages 接口，其余使用 Chat Completions。使用外部模型前请确认草稿可分享并了解相应费用。
 
-安装上面的 Codex 插件 1.1.0 后，运行 `python -X utf8 install_sidebar.py`。在 Codex++ 管理页点「热重载拓展」。打开「自定义侧边栏」，在下方 Codex++ 分组勾选「提示词蒸馏器」，拖动右侧手柄或聚焦后按上下键。勾选状态与组内位置在当前客户端本地保存。隐藏入口不会关闭聊天口令。
-
-点击入口编辑三类提取设置，保存后与原独立窗口共用配置。点「查看最近记录」才读取已保存目录中最近 30 个结果的中英文预览。若安装了「隐藏 Codex++ 侧栏按钮」，只对蒸馏器入口单独放行。可在拓展管理器停用或移除「提示词蒸馏器」，不会删除本地提示词库。
-
-侧栏适配 Codex++ 2.9.19 的自定义分组，升级后若分组结构有变化，可用 Settings.cmd。复测需要本机 Edge、Node、Python Playwright 和已安装的 Codex 插件。将环境变量 CODEXPP_SOURCE 指向 BigPizzaV3/CodexPlusPlus v2.9.19 源码目录，运行 `python -X utf8 -B tests/sidebar.py`。测试在独立页面加载该版本侧栏函数，模拟页面注册和消息桥接，使用真实后端与临时配置。
-
-如果设置页空白或提示找不到 pd.py，请先确认 Codex 插件已安装并启用。在解压目录运行 `python -X utf8 install_sidebar.py --update-existing`，然后在 Codex++ 管理页点「热重载拓展」，重新打开蒸馏器。原设置和提示词库无需搬动。
+- 百炼使用北京兼容接口 deepseek-v4.1-flash-1214。优先读取 DASHSCOPE_API_KEY 或 BAILIAN_API_KEY，可用 DASHSCOPE_WORKSPACE 指定工作空间。否则在 Windows 使用已开启付费模式的 Codex++ 百炼联网插件本机加密配置。按类型发送提示词草稿，可能包含人物描述、台词示例、场景变量或分镜说明。不会打包原图、工作流或文件名。调用独立计费，联网插件的用量表可能未包含。代金券以百炼账单为准。
+- CLI `review 草稿.json --once` 仅在本次明确同意时使用。建议由宿主对照图片确认后再保存。仅执行 save 不会触发网络请求。
 
 ## 聊天使用
 
@@ -92,7 +133,31 @@ DSH 重新打开后检查插件是否启用，点左侧的「提示词蒸馏器�
 
 在 Codex++、DSH 或 Settings.cmd 的文本、图片、视频页分别设置绝对路径。独立目录直接容纳每次生成的记录文件夹。留空时沿用默认根目录下的「人格」「图片」「视频」。修改目录不搬动旧文件，侧栏读取当前选定的三个位置。
 
-`#文本#` 兼容口令 `#小说#`。可以粘贴文本，也可以使用 TXT、Markdown 或 EPUB。多人叙事按人物筛选，访谈、随笔或普通聊天记录可以指定「提取文风」。长文件可用 excerpt 读取首、中、尾三段样本，样本不能代表全文。
+`#文本#` 兼容口令 `#小说#`。可以粘贴文本，也可以附上文档或字幕。多人叙事按人物筛选，访谈、随笔或普通聊天记录可以指定「提取文风」。长文件可用 excerpt 读取首、中、尾三段样本，样本不能代表全文。
+
+### 人物选择与翻页
+
+| 输入 | 处理 |
+|---|---|
+| `#文本# @示例小说.txt` | 本地扫描支持的文本文件，返回候选表，等待选择 |
+| `#文本# 选 1 2` | 分别蒸馏两人 |
+| `#文本# 选 1 3+4` | 1 单独一张，确认 3 和 4 是同一人后合并为另一张 |
+| `#文本# 下一页` | 在同一会话继续翻页 |
+| `#文本# 选 林默 苏晚` | 也能补充未列出的准确姓名 |
+| `#图片# @参考图.png` | 读取可用生成元数据，结合视觉分析输出画风及变量模板 |
+| `#视频# @片段.mp4 仅分析第 5 至 12 秒` | 分时抽帧，提取动作、节奏、镜头与画面风格 |
+
+人物选择依赖同一会话中的书籍路径、编号和 book 标识，换书或新会话请重扫。样书里的 3 和 4 是一对译名。人物按语言行为线索、提及次数和时间跨度排序，每页 12 人，一批最多 6 人。候选通过中文叙事规则和少量英语动词识别。译名使用常见译字归一、增减字和近距离同场排除规则，结果是待核对建议。可用加号手工指定同人异名。规则会漏人、误判，也无法可靠分辨全书同名的不同人物。
+
+首次扫描只输出候选数据，不给模型整本书。初次概览或单期取样默认每人最多 1800 个归一化正文字符，分时段优先抽取选择、习惯与对话片段。字符数不等于 token 数。短书、稀疏角色、重复段落可能取到更少。偏移从 0 开始，按归一化文本计。TXT 和 Markdown 支持 UTF-8、GB18030、带 BOM 的 UTF-16。EPUB 按 spine 阅读次序解析 UTF-8 章节，暂不支持加密文件。每卷含 EPUB 解压总量上限 64 MiB。
+
+### 图片精细反推
+
+在图片页选择底模和提取范围。默认由当前对话看图，单次文字要求优先。纯画风、纯角色保存独立片段，替换主体或场景时使用完整模板。Krea 2、MOSS Image 和 SDXL 调整 ComfyUI 正向词组织方式，适配效果需实际出图判断。
+
+- `#图片# 只提取画风，用 Krea 2，外部复审` 可单次请求文字校对。常开开关会让宿主每次尝试复审一次，可能计费。宿主必须支持图片和本地命令。失败时继续本地保存。
+- `#图片# 第一张是参考，第二张是成图，只修画法` 会引导宿主对照两图与本地测量，记录偏差并另存提示词。不会自动排队生成图片。
+- 本地 LoRA 只按文件名筛选候选，不加载、下载或保证兼容。默认目录为用户目录下 ComfyUI/ComfyUI_windows_portable/ComfyUI/models/loras，也可用 COMFYUI_ROOT 指向包含 models 的目录。
 
 ### 图片细节与对照
 
@@ -108,6 +173,8 @@ DSH 重新打开后检查插件是否启用，点左侧的「提示词蒸馏器�
 图片和视频记录中，单独把 `ComfyUI.md` 发给能操作 ComfyUI 的 AI 即可。例如「请保留画风和运镜，主体换成红狐狸，在我连接的 ComfyUI 中生成一段视频」。文件附带英文提示词模板、替换变量和中文对照，可记录固定风格、负向词、原始参数、建议参数和动作时间轴。缺少信息时由接手的 AI 结合本机工作流补全或询问。请保留需要的首帧或参考图，文件中不嵌入原始素材。
 
 此文件用于让 AI 填写已有工作流。ComfyUI 编辑器无法直接导入 Markdown。生成需要已连接的 ComfyUI、兼容模型及节点，插件提取时不会自动启动渲染。
+
+图片和视频分析需要宿主模型能实际看图。普通图片只能估计提示词。PNG 读取 parameters 和部分 ComfyUI prompt 节点，单独存在的 workflow 仅尝试读取 CLIPTextEncode 文本。视频默认抽 8 帧，时间为估算值，可能漏掉短动作。批量渲染由外部 AI 和 ComfyUI 工作流完成。插件本身不训练模型或追踪骨骼。
 
 ### 自适应深度蒸馏
 
@@ -152,23 +219,21 @@ DSH 聊天输入框左侧的漏斗按钮打开右侧设置抽屉。也可用侧�
 
 可用 tests/measure.py 对 Project Gutenberg 第 24264 号《紅樓夢》原始 TXT 复测。参数依次为小说、pd.py、输出 JSON。需另装 tiktoken，使用 o200k_base 统计首屏人物表与两人摘录，不含模型指令和生成。日常插件无需分词器。
 
-口令写在第一行开头，后接空格、换行或直接结束。每次只用一种口令。附件不可直接访问时请给出单个本地文件路径，路径包含空格时用引号。优先用文件路径处理长书，避免宿主在插件运行前把附件全文放入会话。
+## 命令行示例
 
-| 输入 | 处理 |
-|---|---|
-| `#文本# @示例小说.txt` | 本地扫描 TXT、Markdown 或 EPUB，返回候选表，等待选择 |
-| `#文本# 选 1 2` | 分别蒸馏两人 |
-| `#文本# 选 1 3+4` | 1 单独一张，确认 3 和 4 是同一人后合并为另一张 |
-| `#文本# 下一页` | 在同一会话继续翻页 |
-| `#文本# 选 林默 苏晚` | 也能补充未列出的准确姓名 |
-| `#图片# @参考图.png` | 读取可用生成元数据，结合视觉分析输出画风及变量模板 |
-| `#视频# @片段.mp4 仅分析第 5 至 12 秒` | 分时抽帧，提取动作、节奏、镜头与画面风格 |
+在项目根目录使用 PowerShell。所有命令只处理指定文件。复用模板的命令从标准输入读取 JSON，不改变原卡。
 
-人物选择依赖同一会话中的书籍路径、编号和 book 标识，换书或新会话请重扫。样书里的 3 和 4 是一对译名。人物按语言行为线索、提及次数和时间跨度排序，每页 12 人，一批最多 6 人。候选通过中文叙事规则和少量英语动词识别。译名使用常见译字归一、增减字和近距离同场排除规则，结果是待核对建议。可用加号手工指定同人异名。规则会漏人、误判，也无法可靠分辨全书同名的不同人物。
+```powershell
+$pd = 'plugins/prompt-distiller/core/pd.py'
+python -X utf8 $pd overview 访谈.docx --dialogue --page 1
+python -X utf8 $pd overview 小说.txt --focus 决定 拒绝 --span 0 3000
+python -X utf8 $pd image 图1.png --more 图2.png 图3.png
+python -X utf8 $pd image 参考.png --compare 成图.png --region 0 0 50 50
+python -X utf8 $pd video 片段.mp4 --start 5 --end 12 --frames 12 --uniform --subtitles 片段.srt
+'{"subject":"a black cat"}' | python -X utf8 $pd render prompt.json
+```
 
-首次扫描只输出候选数据，不给模型整本书。初次概览或单期取样默认每人最多 1800 个归一化正文字符，分时段优先抽取选择、习惯与对话片段。字符数不等于 token 数。短书、稀疏角色、重复段落可能取到更少。偏移从 0 开始，按归一化文本计。TXT 和 Markdown 支持 UTF-8、GB18030、带 BOM 的 UTF-16。EPUB 按 spine 阅读次序解析 UTF-8 章节，暂不支持加密文件。每卷含 EPUB 解压总量上限 64 MiB。
-
-图片和视频分析需要宿主模型能实际看图。普通图片只能估计提示词。PNG 读取 parameters 和部分 ComfyUI prompt 节点，单独存在的 workflow 仅尝试读取 CLIPTextEncode 文本。视频默认抽 8 帧，时间为估算值，可能漏掉短动作。批量渲染由外部 AI 和 ComfyUI 工作流完成。插件本身不训练模型或追踪骨骼。
+`save image` 使用多图或局部时，在 `--reference 图1.png` 后附上同样的 `--more` 或 `--region`。视频草稿的 `shots` 数组每项包含秒数 `start`、`end`、双语描述 `zh`、`en` 和可选的镜头说明 `camera`。时间按先后排列且不可重叠。文本与视频外部复审用 `review 草稿.json --kind text --once` 或 `--kind video --once`，只在同意本次发送草稿时运行。
 
 ## 文件和隐私
 
@@ -187,4 +252,4 @@ dsh plugin --profile desktop remove dsh-prompt-distiller
 dsh plugin --profile web remove dsh-prompt-distiller
 ```
 
-源码中 plugins/prompt-distiller/core 是唯一核心，dsh 是 DSH 的入口。运行 `python -X utf8 build.py` 生成 DSH 包、Windows 压缩包和校验文件。每次发布正式版都要附上 `Prompt-Distiller-Windows.zip` 和 `SHA256SUMS.txt`，以保持固定下载链接有效。运行 `python -X utf8 -B tests/test_core.py` 、`node tests/bridge.mjs` 和 `node tests/sidebar_upgrade.mjs` 做离线测试。
+源码中 plugins/prompt-distiller/core 是唯一核心，dsh 是 DSH 的入口。运行 `python -X utf8 build.py` 生成 DSH 包、Windows 压缩包和校验文件。每次发布正式版都要附上 `Prompt-Distiller-Windows.zip` 和 `SHA256SUMS.txt`，以保持固定下载链接有效。运行 `python -X utf8 -B -m unittest discover -s tests`、`node tests/bridge.mjs` 和 `node tests/sidebar_upgrade.mjs` 做离线测试。

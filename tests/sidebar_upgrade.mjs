@@ -51,6 +51,15 @@ try {
   const [recent] = await api.recent();
   assert.equal(recent.en,card.chat_en);
   assert.equal(recent.zh,card.chat_zh);
+  for (let i=0;i<31;i++) {
+    const d=join(root,'图片','20261226-110000-demo-'+i.toString().padStart(6,'0'));
+    await mkdir(d,{recursive:true});
+    await writeFile(join(d,'prompt.json'),JSON.stringify({...card,title:'demo-'+i,chat_zh:'测试记录',chat_en:'x'.repeat(4200)+'late keyword'}));
+  }
+  assert.equal((await api.recent({page:2})).length,2);
+  assert.equal((await api.recent({query:'一只猫'})).length,1);
+  assert.equal((await api.recent({query:'late keyword',category:'图片'})).length,30);
+  assert.equal((await api.recent({category:'视频'})).length,0);
   await mkdir(join(app,'user_scripts'),{recursive:true});
   const prefs = JSON.stringify({enabled:true,scripts:{'user:prompt-distiller':false}});
   await writeFile(config,prefs);

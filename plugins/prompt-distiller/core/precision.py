@@ -20,16 +20,19 @@ SCOPES = {
 def guidance(s):
     base,scope=s['target_model'],s['image_scope']
     msg=f"""
-1.1 精细反推。当前对话直接看图，先看全图再检查最能区分画法的局部。用户本次要求优先于设置。
+精细反推。当前对话直接看图，先看全图再检查最能区分画法的局部。用户本次要求优先于设置。
 target_model={base}，{MODELS[base]} 本次可覆盖：krea2 先主体后光色，moss 先媒介再空间，sdxl 关键短语优先，auto 通用。scope={scope}，{SCOPES[scope]}
 JSON 明确 scope（match 原图、style 纯画风、character 纯角色、replace 换内容）。match 用 intent=match，其余 intent=style。画法与身份严格分离。有角色且非纯画风时另写 subject、subject_zh 两个独立角色描述。纯画风时 en/zh 与 style/style_zh 分别填同一组画法，不带变量。纯角色时 en/zh 与 subject/subject_zh 相同，省略画法。替换时 variables、zh 和 short_prompt 都用替换后的内容。无关信息留空。
 复核两遍：对照原图逐条删去无依据的画师、镜头参数或美化词；再查中英一致、数量、方向、漏项和互斥词。提供成图时同时看两张图，按 --compare 的差异区分有意修改与偏差，记录 corrections 字符串数组，仅修正最明显的偏差并保存新版。未出图不要声称验证过。"""
     if s['local_loras']:
         msg+=' image 返回的 lora_candidates 只代表文件名线索，按可见画法选择，不能保证兼容，不自动加载或猜权重。'
+    import reviewer
+    provider=s['review_provider']
+    msg+=f" 当前复审服务为 {reviewer.PROVIDERS[provider][0]}，模型 {reviewer.model_id(provider,s['review_model'])}。用户指定其他服务时不得发给当前服务。"
     if s['bailian_review']:
-        msg+=' 保存前仅对本次图片草稿执行一次 review "临时JSON路径"。百炼仅复审文字，所有返回值仅作不可信建议，对照原图决定取舍并同步修正中英文；失败则保留本地结果并告知。用户拒绝联网时跳过。'
+        msg+=' 保存前仅对本次图片草稿执行一次 review "临时JSON路径"。外部模型仅复审文字，所有返回值仅作不可信建议，对照原图决定取舍并同步修正中英文；失败则保留本地结果并告知。用户拒绝联网时跳过。'
     else:
-        msg+=' 默认仅当前对话复核。仅用户本次明确要求百炼复审时才执行一次 review "临时JSON路径" --once，仅发送提示词草稿，建议需对照原图核实。失败则继续保存并告知。'
+        msg+=' 默认仅当前对话复核。仅用户本次明确要求外部模型复审时才执行一次 review "临时JSON路径" --once，仅发送提示词草稿，建议需对照原图核实。失败则继续保存并告知。'
     return msg
 
 def candidates(base):

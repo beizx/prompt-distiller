@@ -1,19 +1,34 @@
 """Local reference measurements and guidance for image prompt cards."""
+import math
 import re
 
 ZONES=('左上','上中','右上','左中','中央','右中','左下','下中','右下')
 TOKEN=re.compile(r'\{\{\s*([\w.-]+)\s*\}\}')
 
 
-def measure(im,palette=True):
+def measure(im,palette=True,region=None):
     from PIL import ImageStat,ImageOps
     # Align orientation with what viewers show. Bound work on very large sources.
-    rgb=ImageOps.exif_transpose(im).convert('RGB')
-    size=list(rgb.size)
+    src=ImageOps.exif_transpose(im)
+    if region is not None:
+        x,y,u,v=region
+        if not (0<=x<u<=100 and 0<=y<v<=100):
+            raise ValueError('局部范围按左、上、右、下百分比填写，范围 0–100')
+        w,h=src.size
+        src=src.crop((int(w*x/100),int(h*y/100),math.ceil(w*u/100),math.ceil(h*v/100)))
+    size=list(src.size)
+    visible=None
+    if 'A' in src.getbands() or 'transparency' in src.info:
+        src=src.convert('RGBA')
+        src.thumbnail((2048,2048))
+        visible=src.getchannel('A').point(lambda a:255 if a>=16 else 0)
+        if not visible.getbbox():
+            raise ValueError('图片或所选区域完全透明')
+    rgb=src.convert('RGB')
     rgb.thumbnail((2048,2048))
     gray=rgb.convert('L')
-    hist=gray.histogram()
-    stats=ImageStat.Stat(gray)
+    hist=gray.histogram(visible)
+    stats=ImageStat.Stat(gray,visible)
     count=sum(hist)
     tone={'luma':round(stats.mean[0],1),'contrast':round(stats.stddev[0],1),
           'bright_pct':round(100*sum(hist[210:])/count,1),
@@ -24,28 +39,51 @@ def measure(im,palette=True):
     sample.thumbnail((768,768))
     if min(sample.size)>=16:
         diff=ImageChops.difference(sample,sample.filter(ImageFilter.GaussianBlur(1.2)))
-        tone['fine_contrast']=round(ImageStat.Stat(diff).mean[0],2)
+        mask=None
+        if visible is not None:
+            mask=visible.resize(sample.size).filter(ImageFilter.MinFilter(5))
+        if mask is None or mask.getbbox():
+            tone['fine_contrast']=round(ImageStat.Stat(diff,mask).mean[0],2)
     zones=[]
     w,h=gray.size
     for y in range(3):
         for x in range(3):
             x0,y0=w*x//3,h*y//3
-            patch=gray.crop((x0,y0,max(x0+1,w*(x+1)//3),max(y0+1,h*(y+1)//3)))
-            zones.append(round(ImageStat.Stat(patch).mean[0]))
+            box=(x0,y0,max(x0+1,w*(x+1)//3),max(y0+1,h*(y+1)//3))
+            mask=visible.crop(box) if visible is not None else None
+            zones.append(None if mask is not None and not mask.getbbox()
+                         else round(ImageStat.Stat(gray.crop(box),mask).mean[0]))
     tone['luma_grid']=zones
     result={'size':size,'format':im.format,'tone':tone}
+    if region is not None:
+        result['region_pct']=list(region)
+    if visible is not None:
+        result['visible_pct']=round(100*count/(w*h),2)
     if palette:
         # Measure color bias separately from value. Similar saturation can hide a hue shift.
         bands={}
         for key,start,end in [('shadows',0,90),('midtones',90,210),('lights',210,256)]:
             mask=gray.point([255 if start<=i<end else 0 for i in range(256)])
+            if visible is not None:
+                mask=ImageChops.multiply(mask,visible)
             if mask.histogram()[255]>=count*.01:
                 bands[key]=[round(v) for v in ImageStat.Stat(rgb,mask).mean]
         result['band_rgb']=bands
         sat=rgb.convert('HSV').getchannel('S')
-        tone['saturation_pct']=round(ImageStat.Stat(sat).mean[0]/2.55,1)
+        tone['saturation_pct']=round(ImageStat.Stat(sat,visible).mean[0]/2.55,1)
         # Compute shares from indexed pixels, in descending order.
-        rgb.thumbnail((256,256))
+        if visible is not None:
+            from PIL import Image
+            # Pack only visible pixels; do not turn cut-out backgrounds into black swatches.
+            import itertools
+            stride=math.ceil(count/65536)
+            indices=itertools.islice(itertools.compress(range(w*h),visible.tobytes()),0,None,stride)
+            src_pixels=rgb.load()
+            pixels=[src_pixels[i%w,i//w] for i in indices]
+            rgb=Image.new('RGB',(len(pixels),1))
+            rgb.putdata(pixels)
+        else:
+            rgb.thumbnail((256,256))
         q=rgb.quantize(colors=5)
         colors=q.getpalette()
         parts=sorted(q.getcolors(),reverse=True)
@@ -54,16 +92,16 @@ def measure(im,palette=True):
     return result
 
 
-def profile(path,palette=True):
+def profile(path,palette=True,region=None):
     from PIL import Image
     with Image.open(path) as im:
-        return measure(im,palette)
+        return measure(im,palette,region)
 
 
 def compare(reference,generated):
     a,b=reference['tone'],generated['tone']
     delta={k:round(b[k]-v,1) for k,v in a.items() if k!='luma_grid' and k in b}
-    grid=[y-x for x,y in zip(a['luma_grid'],b['luma_grid'])]
+    grid=[None if x is None or y is None else y-x for x,y in zip(a['luma_grid'],b['luma_grid'])]
     changes=[]
     for key,threshold,up,down in (
         ('luma',10,'降低整体亮度','提高整体亮度'),
@@ -79,7 +117,7 @@ def compare(reference,generated):
         changes.append('先统一宽高比再核对构图')
     elif grid:
         # Subtract global exposure drift before flagging a local discrepancy.
-        local=[v-delta.get('luma',0) for v in grid]
+        local=[0 if v is None else v-delta.get('luma',0) for v in grid]
         i=max(range(len(local)),key=lambda j:abs(local[j]))
         if abs(local[i])>=24:
             changes.append(ZONES[i]+('相对过亮' if local[i]>0 else '相对过暗')+'，检查光源位置与遮挡')
@@ -151,12 +189,12 @@ def direct(data,zh=False):
     return result
 
 
-def prepare(record,reference,palette):
+def prepare(record,reference,palette,region=None):
     data=dict(record)
     data.pop("chat_en",None)
     data.pop("chat_zh",None)
     if reference:
-        metrics=profile(reference,palette)
+        metrics=profile(reference,palette,region)
         if palette:
             data['palette']=metrics.pop('palette')
             data['palette_pct']=metrics.pop('palette_pct')

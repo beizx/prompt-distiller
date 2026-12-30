@@ -2,7 +2,7 @@
   "name": "dsh-prompt-distiller",
   "displayName": "提示词蒸馏器",
   "description": "三口令人格、图片和视频蒸馏，与 Codex 共用设置",
-  "version": "1.1.0",
+  "version": "1.3.0",
   "type": "module",
   "main": "index.js",
   "exports": {

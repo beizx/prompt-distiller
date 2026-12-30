@@ -6,17 +6,18 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from pd import configure,settings
+import material,collection_tools,storyboard
 
 user=ctypes.windll.user32
 user.SetProcessDPIAware()
 root=tk.Tk()
-root.title('提示词蒸馏器 · 1.1.0')
+root.title('提示词蒸馏器 · 1.3.0')
 root.configure(bg='#f5f6f7')
-root.resizable(False,False)
+root.resizable(True,True)
 rect=RECT()
 user.SystemParametersInfoW(48,0,ctypes.byref(rect),0)
-w=382
-h=min(rect.bottom-rect.top-56,714)
+w=min(rect.right-rect.left-32,470)
+h=min(rect.bottom-rect.top-56,870)
 def dock(small=False):
     width=192 if small else w
     height=54 if small else h
@@ -31,11 +32,11 @@ style.configure('.',font=('Microsoft YaHei UI',10),background='#f5f6f7',foregrou
 style.configure('TButton',padding=(8,6),borderwidth=0,background='#e3ebe9')
 style.configure('Save.TButton',foreground='white',background='#176655')
 style.map('Save.TButton',background=[('active','#114d40')])
-style.configure('TNotebook.Tab',padding=(14,9))
+style.configure('TNotebook.Tab',padding=(6,7))
 style.map('TNotebook.Tab',background=[('selected','#d1e9e1')])
 style.configure('TEntry',padding=6)
 style.configure('TCombobox',padding=6)
-bar=ttk.Frame(root,padding=(14,9))
+bar=ttk.Frame(root,padding=(8,9))
 bar.pack(fill='x')
 main=ttk.Frame(root,padding=(16,4,16,16))
 main.pack(fill='both',expand=True)
@@ -81,8 +82,30 @@ directory(main,'output','默认根目录')
 tabs=ttk.Notebook(main)
 tabs.pack(fill='both',expand=True)
 def page(name):
-    frame=ttk.Frame(tabs,padding=13)
-    tabs.add(frame,text=name)
+    panel=ttk.Frame(tabs)
+    tabs.add(panel,text=name)
+    canvas=tk.Canvas(panel,highlightthickness=0,width=1,height=1,bg='#f5f6f7')
+    scroll=ttk.Scrollbar(panel,command=canvas.yview)
+    canvas.configure(yscrollcommand=scroll.set)
+    frame=ttk.Frame(canvas,padding=9)
+    item=canvas.create_window(0,0,anchor='nw',window=frame)
+    def resize(event):
+        canvas.itemconfigure(item,width=canvas.winfo_width())
+        canvas.configure(scrollregion=canvas.bbox('all'))
+        if frame.winfo_reqheight()>canvas.winfo_height():
+            if not scroll.winfo_manager():
+                scroll.pack(side='right',fill='y',before=canvas)
+        else:
+            scroll.pack_forget()
+            canvas.yview_moveto(0)
+    def wheel(event):
+        if (str(event.widget).startswith(str(canvas)) and scroll.winfo_manager()
+                and not isinstance(event.widget,ttk.Combobox)):
+            canvas.yview_scroll(-1 if event.delta>0 else 1,'units')
+    canvas.bind('<Configure>',resize)
+    frame.bind('<Configure>',resize)
+    root.bind('<MouseWheel>',wheel,add='+')
+    canvas.pack(fill='both',expand=True)
     return frame
 def entry(frame,label,key):
     ttk.Label(frame,text=label).pack(anchor='w')
@@ -96,22 +119,43 @@ mode.set(modes[s['mode']])
 mode.pack(fill='x',pady=(0,14))
 entry(novel,'每人首轮取样 · 三期共用（400–6000）','budget')
 entry(novel,'文本提取重点','novel')
-tip(novel,'支持粘贴、TXT、Markdown、EPUB。多人文本先选人，普通文本可提取表达风格。')
+tip(novel,'可粘贴或导入 TXT、Markdown、EPUB、DOCX、文字 PDF、SRT 和 VTT。')
 image=page('#图片#')
 directory(image,'image_output','图片目录 · 留空使用默认分类')
 entry(image,'图片提取维度','image')
-def choice(label,key,items):
-    row=ttk.Frame(image)
+def choice(label,key,items,parent=image):
+    row=ttk.Frame(parent)
     row.pack(fill='x',pady=3)
     ttk.Label(row,text=label).pack(side='left')
     box=ttk.Combobox(row,state='readonly',values=list(items.values()))
     box.set(items[s[key]])
     box.pack(side='right')
     box.bind('<<ComboboxSelected>>',lambda event: fields[key].set(list(items)[box.current()]))
+choice('提取目标','text_goal',material.GOALS,novel)
+choice('多图处理','multi_image',collection_tools.STRATEGIES)
 choice('目标模型','target_model',dict(auto='通用',krea2='Krea 2',moss='MOSS Image',sdxl='SDXL'))
 choice('提取范围','image_scope',dict(auto='按本次要求',match='贴近原图',style='纯画风',character='纯角色',replace='替换主体或场景'))
 ttk.Checkbutton(image,text='按底模筛选本地 LoRA',variable=fields['local_loras']).pack(anchor='w')
-ttk.Checkbutton(image,text='百炼 1214 复审（发送提示词，可能计费）',variable=fields['bailian_review']).pack(anchor='w')
+import reviewer
+api=page('复审')
+providers=list(reviewer.PROVIDERS)
+picker=ttk.Combobox(api,state='readonly',values=[v[0] for v in reviewer.PROVIDERS.values()])
+picker.current(providers.index(s['review_provider']))
+picker.pack(fill='x',pady=8)
+entry(api,'模型 ID · 留空使用默认值，不要输入密钥','review_model')
+hint=ttk.Label(api,wraplength=295)
+hint.pack(anchor='w',pady=8)
+def update_provider(event=None):
+    provider=providers[picker.current()]
+    if event:
+        fields['review_provider'].set(provider)
+        fields['review_model'].set('')
+        fields['bailian_review'].set(False)
+    _,model,key,_=reviewer.PROVIDERS[provider]
+    hint.config(text='默认模型 '+(model or '需填写模型 ID')+' · 环境变量 '+key+(' 和 PD_REVIEW_URL' if provider=='custom' else ''))
+picker.bind('<<ComboboxSelected>>',update_provider)
+update_provider()
+ttk.Checkbutton(api,text='自动复审文字（发送提示词，可能计费）',variable=fields['bailian_review']).pack(anchor='w')
 for k,label in [('palette','提取五种主色'),('metadata','读取生成参数与工作流提示词')]:
     ttk.Checkbutton(image,text=label,variable=fields[k]).pack(anchor='w',pady=6)
 tip(image,'没有生成记录时，视觉提示词会标记为推测。')
@@ -119,8 +163,10 @@ video=page('#视频#')
 directory(video,'video_output','视频目录 · 留空使用默认分类')
 entry(video,'视频提取维度','video')
 entry(video,'每段抽帧上限（2–24）','frames')
+choice('视频目标','video_goal',storyboard.GOALS,video)
+ttk.Checkbutton(video,text='生成带时间码的抽帧总览',variable=fields['contact_sheet']).pack(anchor='w')
 ttk.Checkbutton(video,text='优先画面变化，跳过重复帧',variable=fields['smart_frames']).pack(anchor='w')
-tip(video,'关闭后按时间均匀抽帧。')
+tip(video,'可附 SRT / VTT 字幕。关闭智能选帧后按时间均匀抽帧。')
 def mark(*args):
     status.set('尚未保存')
 for value in fields.values():
