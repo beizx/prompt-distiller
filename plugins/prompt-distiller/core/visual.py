@@ -18,6 +18,13 @@ def measure(im,palette=True):
     tone={'luma':round(stats.mean[0],1),'contrast':round(stats.stddev[0],1),
           'bright_pct':round(100*sum(hist[210:])/count,1),
           'dark_pct':round(100*sum(hist[:90])/count,1)}
+    # Standardize scale before comparing local intensity transitions.
+    from PIL import ImageFilter, ImageChops
+    sample=gray.copy()
+    sample.thumbnail((768,768))
+    if min(sample.size)>=16:
+        diff=ImageChops.difference(sample,sample.filter(ImageFilter.GaussianBlur(1.2)))
+        tone['fine_contrast']=round(ImageStat.Stat(diff).mean[0],2)
     zones=[]
     w,h=gray.size
     for y in range(3):
@@ -70,6 +77,14 @@ def compare(reference,generated):
     ar=lambda data:data['size'][0]/data['size'][1]
     if abs(ar(generated)/ar(reference)-1)>.02:
         changes.append('先统一宽高比再核对构图')
+    elif grid:
+        # Subtract global exposure drift before flagging a local discrepancy.
+        local=[v-delta.get('luma',0) for v in grid]
+        i=max(range(len(local)),key=lambda j:abs(local[j]))
+        if abs(local[i])>=24:
+            changes.append(ZONES[i]+('相对过亮' if local[i]>0 else '相对过暗')+'，检查光源位置与遮挡')
+    if abs(delta.get('fine_contrast',0))>=1.5:
+        changes.append('检查细线、锐化与颗粒是否过强' if delta['fine_contrast']>0 else '检查细线与纹理是否丢失')
     colors={}
     for key,label in [('shadows','暗部'),('midtones','中间调'),('lights','亮部')]:
         src=reference.get('band_rgb',{}).get(key)
@@ -160,7 +175,10 @@ def prepare(record,reference,palette):
     prompt=TOKEN.sub(fill,data['en'].strip())
     # Keep the editable template in JSON. en.txt is directly usable with supplied defaults.
     data['resolved_positive']=prompt
-    if any(k in data for k in ('style_zh','negative_zh','composition','composition_zh')):
+    if data.get('scope') in ('style','character'):
+        data['chat_en']=data['en']
+        data['chat_zh']=data['zh']
+    elif any(k in data for k in ('style_zh','negative_zh','composition','composition_zh')):
         for k in ('style','negative','composition'):
             for name in (k,k+'_zh'):
                 if name in data:
@@ -175,11 +193,15 @@ def prepare(record,reference,palette):
 
 
 def workflow(spec):
-    if spec.get('intent')=='style':
+    if spec.get('scope')=='character':
+        method='仅保留角色外观，画法和场景按新要求指定，勿继承参考图配色统计。'
+    elif spec.get('intent')=='style':
         method='按用户的新主体与动作重写内容。只取参考图的色彩、线条、光影和材质。优先使用兼容的风格参考节点或 IP-Adapter 风格条件，避免用原图深度或姿态锁死构图。'
     else:
         method='目标是贴近原图。用户提供原图且允许使用时，保持原画幅、不裁切，优先使用兼容的图生图工作流。常规扩散模型可从 0.25–0.40 的降噪试起，构图漂移则降低。必要时用兼容的 ControlNet 线稿或深度条件辅助轮廓，IP-Adapter 辅助画风。只用当前模型支持的节点。'
-    return method+'''
+    import precision
+    return method+precision.MODELS[spec.get('target_model','auto')]+'''
+   - lora_candidates 仅按文件名筛选。检查底模及画法是否相符，未经选择不要自动加载。fine_contrast 为局部灰度差，仅在画面内容接近时辅助判断纹理。
    - 没有参考图时说明纯文字复原的限制。参考图需另附，不要将素材上传至未获授权的外部服务。
    - 正向提示以 positive 模板为准。短上下文模型优先用 short_prompt，将核心光色和主体放在前面，按实际编码器检查截断。tone_hint 仅辅助表达明暗。
    - layout 描述原图中物件数量、遮挡和位置。坐标为百分比，原点左上，向右、向下递增。按需要用区域条件或局部重绘修正，勿把坐标串直接当提示词。

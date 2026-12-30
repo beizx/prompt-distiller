@@ -206,7 +206,14 @@ codexPlus.extension((ctx) => {
         </section>
         <section data-for="image" hidden>
           <label style="display:block;margin-bottom:14px">图片保存目录<input name="image_output" maxlength="300" placeholder="留空使用默认根目录下的「图片」"></label>
-          <label>图片提取重点<input name="image" maxlength="300" required></label>
+          <div class="pd-pair">
+            <label>目标模型<select name="target_model"><option value="auto">通用 · 按本次要求</option><option value="krea2">Krea 2</option><option value="moss">MOSS Image</option><option value="sdxl">SDXL</option></select></label>
+            <label>提取范围<select name="image_scope"><option value="auto">按本次要求</option><option value="match">贴近原图</option><option value="style">纯画风</option><option value="character">纯角色</option><option value="replace">替换主体或场景</option></select></label>
+          </div>
+          <div class="pd-line"><label class="pd-switch"><input name="local_loras" type="checkbox">按底模筛选本地 LoRA</label>
+          <label class="pd-switch"><input name="bailian_review" type="checkbox">百炼复审文字</label></div>
+          <small>当前对话负责看图。开启复审后，每次将中英文提示词发给 DeepSeek 1214，可能计费。原图不发给百炼。</small>
+          <label style="display:block;margin-top:14px">图片提取重点<input name="image" maxlength="300" required></label>
           <small>把 ComfyUI.md 交给 AI，替换主体或场景生成同风格图片。</small><div class="pd-line"><label class="pd-switch"><input name="palette" type="checkbox">统计主色</label>
           <label class="pd-switch"><input name="metadata" type="checkbox">读取内嵌生成参数</label></div>
         </section>

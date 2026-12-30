@@ -30,6 +30,9 @@ window.__ModuleLoader__.load({
           style:{border:'1px solid #8887',padding:'10px 12px',borderRadius:8,background:'transparent',color:'inherit',font:'inherit',width:'100%',boxSizing:'border-box'}}))
       const toggle=(key,label)=>h('label',{style:{display:'flex',gap:8,marginBottom:14,cursor:'pointer'}},
           h('input',{type:'checkbox',checked:!!data[key],disabled:pending,onChange:e=>{set({...data,[key]:e.target.checked});tell('尚未保存')}}),label)
+      const choice=(label,key,items)=>h('label',{style:{display:'flex',gap:12,marginBottom:14}},label,
+        h('select',{value:data[key],disabled:pending,onChange:e=>{set({...data,[key]:e.target.value});tell('尚未保存')}},
+          Object.entries(items).map(([value,text])=>h('option',{key:value,value},text))))
       const section=name=>h('h3',{style:{fontSize:15,fontWeight:650,borderTop:'1px solid #8884',padding:'17px 0 12px',margin:0}},name)
       return h('div',{style:{height:'100%',overflow:'auto',color:'inherit'}},
         h('div',{style:{maxWidth:600,margin:'0 auto',padding:'22px 22px 0'}},
@@ -47,6 +50,10 @@ window.__ModuleLoader__.load({
             field('每人首轮取样 · 三期共用（400 至 6000）','budget',400,6000),
             section('#图片#　画风与构图'),
             field('图片保存目录 · 可留空','image_output'),
+            choice('目标模型','target_model',{auto:'通用',krea2:'Krea 2',moss:'MOSS Image',sdxl:'SDXL'}),
+            choice('提取范围','image_scope',{auto:'按本次要求',match:'贴近原图',style:'纯画风',character:'纯角色',replace:'替换主体或场景'}),
+            toggle('local_loras','按底模筛选本地 LoRA'),
+            toggle('bailian_review','百炼 DeepSeek 1214 复审文字（会发送提示词，可能计费）'),
             toggle('metadata','读取生成参数和工作流提示词'),toggle('palette','提取五种主色'),
             field('图片提取维度','image'),
             section('#视频#　动作与镜头'),

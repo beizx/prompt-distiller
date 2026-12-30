@@ -51,6 +51,11 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     pagefile = tmp/'sidebar.html'
     pagefile.write_text(html,encoding='utf8')
     env = dict(os.environ, PROMPT_DISTILLER_HOME=str(tmp/'preferences'))
+    import shutil
+    env['CODEX_HOME']=str(tmp/'codex')
+    plugin=root/'plugins/prompt-distiller'
+    version=json.loads((plugin/'.codex-plugin/plugin.json').read_text('utf8'))['version']
+    shutil.copytree(plugin,tmp/'codex/plugins/cache/distiller-local/prompt-distiller'/version)
     def bridge(method, data=None):
         assert method in ('configure','settings','recent')
         script = """import api from './backend/main.mjs';import fs from 'node:fs';
@@ -131,7 +136,13 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     p.locator('[name=budget]').fill('1250')
     p.locator('[name=mode]').select_option('adaptive')
     p.get_by_text('#图片#').click()
+    if os.getenv('PD_IMAGE_PREVIEW'):
+        p.locator('.pd-view').screenshot(path=os.environ['PD_IMAGE_PREVIEW'])
     p.locator('[name=image_output]').fill(str(tmp/'图片 存放'))
+    p.locator('[name=target_model]').select_option('krea2')
+    p.locator('[name=image_scope]').select_option('style')
+    assert not p.locator('[name=bailian_review]').is_checked()
+    p.locator('[name=bailian_review]').check()
     p.locator('[name=palette]').uncheck()
     p.get_by_text('#视频#').click()
     p.locator('[name=video_output]').fill(str(tmp/'视频 存放'))
@@ -139,11 +150,12 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     p.get_by_text('保存设置',exact=True).click()
     expect(p.get_by_role('status')).to_have_text('已保存，下次提取生效')
     conf=bridge('settings')
+    assert (conf['target_model'],conf['image_scope'],conf['bailian_review'])==('krea2','style',True)
     assert (conf['mode'],conf['budget'],conf['palette'],conf['frames'])==('adaptive',1250,False,12)
     nav.click()
     expect(p.locator('[name=budget]')).to_have_value('1250')
     file=tmp/'input.json'
-    file.write_text(json.dumps(dict(title='测试',en='<b>sample</b>',zh='预览')),encoding='utf8')
+    file.write_text(json.dumps(dict(title='测试',scope='match',en='<b>sample</b>',zh='预览')),encoding='utf8')
     subprocess.run([sys.executable,'-B',root/'plugins/prompt-distiller/core/pd.py','save','novel',file],
                    check=True,env=env,stdout=subprocess.DEVNULL)
     for k,label in [('text','文本'),('image','图片'),('video','视频')]:

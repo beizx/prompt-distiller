@@ -10,7 +10,7 @@ from pd import configure,settings
 user=ctypes.windll.user32
 user.SetProcessDPIAware()
 root=tk.Tk()
-root.title('提示词蒸馏器 · 1.0.0')
+root.title('提示词蒸馏器 · 1.1.0')
 root.configure(bg='#f5f6f7')
 root.resizable(False,False)
 rect=RECT()
@@ -100,6 +100,18 @@ tip(novel,'支持粘贴、TXT、Markdown、EPUB。多人文本先选人，普通
 image=page('#图片#')
 directory(image,'image_output','图片目录 · 留空使用默认分类')
 entry(image,'图片提取维度','image')
+def choice(label,key,items):
+    row=ttk.Frame(image)
+    row.pack(fill='x',pady=3)
+    ttk.Label(row,text=label).pack(side='left')
+    box=ttk.Combobox(row,state='readonly',values=list(items.values()))
+    box.set(items[s[key]])
+    box.pack(side='right')
+    box.bind('<<ComboboxSelected>>',lambda event: fields[key].set(list(items)[box.current()]))
+choice('目标模型','target_model',dict(auto='通用',krea2='Krea 2',moss='MOSS Image',sdxl='SDXL'))
+choice('提取范围','image_scope',dict(auto='按本次要求',match='贴近原图',style='纯画风',character='纯角色',replace='替换主体或场景'))
+ttk.Checkbutton(image,text='按底模筛选本地 LoRA',variable=fields['local_loras']).pack(anchor='w')
+ttk.Checkbutton(image,text='百炼 1214 复审（发送提示词，可能计费）',variable=fields['bailian_review']).pack(anchor='w')
 for k,label in [('palette','提取五种主色'),('metadata','读取生成参数与工作流提示词')]:
     ttk.Checkbutton(image,text=label,variable=fields[k]).pack(anchor='w',pady=6)
 tip(image,'没有生成记录时，视觉提示词会标记为推测。')

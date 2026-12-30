@@ -4,7 +4,17 @@
 
 在聊天消息开头输入 `#文本#`、`#图片#` 或 `#视频#`，从作品中提取人物性格、画面风格或动作与运镜，保存中英文提示词。支持 Codex、Codex++ 侧栏和 DeepSeek Harness（DSH）。
 
-## v1.0.0 · 首个正式版
+## v1.1.0 · 图片精细反推
+
+在图片页选择底模和提取范围。默认由当前对话看图，单次文字要求优先。纯画风、纯角色保存独立片段，替换主体或场景时使用完整模板。Krea 2、MOSS Image 和 SDXL 调整 ComfyUI 正向词组织方式，适配效果需实际出图判断。
+
+- `#图片# 只提取画风，用 Krea 2，百炼复审` 可单次请求文字校对。常开开关会让宿主每次尝试复审一次，可能计费。宿主必须支持图片和本地命令。失败时继续本地保存。
+- `#图片# 第一张是参考，第二张是成图，只修画法` 会引导宿主对照两图与本地测量，记录偏差并另存提示词。不会自动排队生成图片。
+- 本地 LoRA 只按文件名筛选候选，不加载、下载或保证兼容。默认目录为用户目录下 ComfyUI/ComfyUI_windows_portable/ComfyUI/models/loras，也可用 COMFYUI_ROOT 指向包含 models 的目录。
+- 百炼使用北京兼容接口 deepseek-v4.1-flash-1214。优先读取 DASHSCOPE_API_KEY 或 BAILIAN_API_KEY，可用 DASHSCOPE_WORKSPACE 指定工作空间。否则在 Windows 使用已开启付费模式的 Codex++ 百炼联网插件本机加密配置。仅发送提示词相关文字与主体、动作、场景变量，可能包含人物描述。不会打包原图、工作流或文件名。调用独立计费，联网插件的用量表可能未包含。代金券以百炼账单为准。
+- CLI `review 草稿.json --once` 仅在本次明确同意时使用。建议由宿主对照图片确认后再保存。仅执行 save 不会触发网络请求。
+
+## 保留功能
 
 - **文本**　从小说、访谈或聊天记录中提取人物个性和表达习惯。长篇可先选人物，再按时期或章节生成独立的中英文人格卡。
 - **图片**　提取画法、配色、构图和主体细节。中文和英文提示词都能直接发给聊天 AI 生图，也可以对照原图和生成图分析偏色与明暗差异。
@@ -34,11 +44,11 @@
 
 换机后如需沿用旧数据，请单独迁移 `%USERPROFILE%\.prompt-distiller\settings.json` 和原提示词库，重新检查保存路径。公开下载包不含个人数据。
 
-适用 Windows、Python 3.10+ 和带本地命令执行能力的 Codex 或 DeepSeek Harness。小说索引使用 Python 标准库。图片元数据和视频抽帧需要 Pillow、opencv-python。插件本身不调用外部模型 API。提示词由当前会话的模型生成，宿主的计费、上传和权限规则照常生效。
+适用 Windows、Python 3.10+ 和带本地命令执行能力的 Codex 或 DeepSeek Harness。小说索引使用 Python 标准库。图片元数据和视频抽帧需要 Pillow、opencv-python。默认不开启百炼复审。提示词由当前会话的模型生成，宿主的计费、上传和权限规则照常生效。
 
 ## 更新已有安装
 
-1. 先关闭 DSH（包括托盘）和独立设置窗口。下载并校验新版 Windows ZIP，暂存到空目录，确认其中的 Codex、Codex++ 和 DSH 均为 1.0.0。
+1. 先关闭 DSH（包括托盘）和独立设置窗口。下载并校验新版 Windows ZIP，暂存到空目录，确认其中的 Codex、Codex++ 和 DSH 均为 1.1.0。
 2. 备份原安装目录。将新版文件合并到原安装位置，保留旧版 DSH 安装包直到升级完成。请勿将 ZIP 覆盖到开发用的 Git 仓库。下载脚本遇到已有目录会退出。
 3. 在原安装位置重新执行下方对应的安装命令。使用安装脚本更新 Codex 时，已有的旧版蒸馏器侧栏会同步更新，保留原开关状态。更新后在 Codex++ 中热重载拓展。重开宿主，检查插件版本、口令和保存位置。
 4. 设置和提示词库独立于安装包。新版本默认沿用旧路径，修改保存位置前无需迁移历史记录。
@@ -59,7 +69,7 @@ both 安装 Codex 和 DSH Desktop。两步独立执行，第二步出错时只�
 ```powershell
 codex plugin marketplace add .
 codex plugin add prompt-distiller@distiller-local
-dsh plugin --profile desktop add (Resolve-Path '.\dist\dsh-prompt-distiller-1.0.0.tgz').Path --ignore-scripts
+dsh plugin --profile desktop add (Resolve-Path '.\dist\dsh-prompt-distiller-1.1.0.tgz').Path --ignore-scripts
 ```
 
 Codex 重新打开会话，在 CLI 输入 `/hooks`，检查 prompt-distiller 的 UserPromptSubmit 命令。按 [官方说明](https://developers.openai.com/codex/hooks) 审阅并信任后自动口令才会工作。命令从插件的 core 目录运行 pd.py hook，检查当前用户文本开头。未信任时只能依赖技能是否被选中。若宿主要求对项目目录外的输出授权，请选一个允许写入的保存路径或按宿主提示授权。
@@ -68,7 +78,7 @@ DSH 重新打开后检查插件是否启用，点左侧的「提示词蒸馏器�
 
 ## Codex++ 侧栏（可选）
 
-安装上面的 Codex 插件 1.0.0 后，运行 `python -X utf8 install_sidebar.py`。在 Codex++ 管理页点「热重载拓展」。打开「自定义侧边栏」，在下方 Codex++ 分组勾选「提示词蒸馏器」，拖动右侧手柄或聚焦后按上下键。勾选状态与组内位置在当前客户端本地保存。隐藏入口不会关闭聊天口令。
+安装上面的 Codex 插件 1.1.0 后，运行 `python -X utf8 install_sidebar.py`。在 Codex++ 管理页点「热重载拓展」。打开「自定义侧边栏」，在下方 Codex++ 分组勾选「提示词蒸馏器」，拖动右侧手柄或聚焦后按上下键。勾选状态与组内位置在当前客户端本地保存。隐藏入口不会关闭聊天口令。
 
 点击入口编辑三类提取设置，保存后与原独立窗口共用配置。点「查看最近记录」才读取已保存目录中最近 30 个结果的中英文预览。若安装了「隐藏 Codex++ 侧栏按钮」，只对蒸馏器入口单独放行。可在拓展管理器停用或移除「提示词蒸馏器」，不会删除本地提示词库。
 
