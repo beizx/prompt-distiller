@@ -58,15 +58,17 @@ def checks(data):
             warnings.append('正负提示中同时出现 '+word[:60])
     return warnings
 
-def render(data,values):
+def render(data,values,variant=None):
     """Produce an English prompt without mutating an archived card."""
     from visual import TOKEN
     import precision
     if data.get('kind') not in ('image','video') or not isinstance(values,dict):
         raise ValueError('仅支持图片或视频 prompt.json 与 JSON 变量对象')
+    if variant and (data.get('kind')!='image' or not data.get('scope')):
+        raise ValueError('只支持 Anima 画风卡')
     en=data['en']
     if data['kind']=='image' and data.get('scope'):
-        en=precision.compile_prompt(data)
+        en=precision.compile_prompt(data,variant)
     allowed=set(TOKEN.findall(en))
     if not set(values)<=allowed:
         raise ValueError('模板没有变量 '+', '.join(sorted(set(values)-allowed)))

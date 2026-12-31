@@ -11,7 +11,7 @@ import material,collection_tools,storyboard
 user=ctypes.windll.user32
 user.SetProcessDPIAware()
 root=tk.Tk()
-root.title('提示词蒸馏器 · 1.3.0')
+root.title('提示词蒸馏器 · 1.4.0')
 root.configure(bg='#f5f6f7')
 root.resizable(True,True)
 rect=RECT()
@@ -133,11 +133,16 @@ def choice(label,key,items,parent=image):
     box.bind('<<ComboboxSelected>>',lambda event: fields[key].set(list(items)[box.current()]))
 choice('提取目标','text_goal',material.GOALS,novel)
 choice('多图处理','multi_image',collection_tools.STRATEGIES)
-choice('目标模型','target_model',dict(auto='通用',krea2='Krea 2',moss='MOSS Image',sdxl='SDXL'))
+choice('目标模型','target_model',dict(auto='通用',krea2='Krea 2',moss='MOSS Image',sdxl='SDXL',anima='Anima'))
 choice('提取范围','image_scope',dict(auto='按本次要求',match='贴近原图',style='纯画风',character='纯角色',replace='替换主体或场景'))
+import artists
+choice('Anima 画师模式','artist_mode',artists.MODES)
+entry(image,'Anima 画师 · 留空自动匹配，最多 3 个，用逗号分隔','artist_names')
+tip(image,'只对 Anima 画风生效。匹配结果是风格建议，不代表原图作者。')
 ttk.Checkbutton(image,text='按底模筛选本地 LoRA',variable=fields['local_loras']).pack(anchor='w')
 import reviewer
-api=page('复审')
+api=page('三级复核')
+tip(api,'当前对话提炼 → 外部模型校对文字 → 当前对话回看原素材。每份发送一次草稿，可能计费。')
 providers=list(reviewer.PROVIDERS)
 picker=ttk.Combobox(api,state='readonly',values=[v[0] for v in reviewer.PROVIDERS.values()])
 picker.current(providers.index(s['review_provider']))
@@ -150,12 +155,16 @@ def update_provider(event=None):
     if event:
         fields['review_provider'].set(provider)
         fields['review_model'].set('')
-        fields['bailian_review'].set(False)
+        for key in ('text_review','bailian_review','video_review'):
+            fields[key].set(False)
     _,model,key,_=reviewer.PROVIDERS[provider]
     hint.config(text='默认模型 '+(model or '需填写模型 ID')+' · 环境变量 '+key+(' 和 PD_REVIEW_URL' if provider=='custom' else ''))
 picker.bind('<<ComboboxSelected>>',update_provider)
 update_provider()
-ttk.Checkbutton(api,text='自动复审文字（发送提示词，可能计费）',variable=fields['bailian_review']).pack(anchor='w')
+for k,label in [('text_review','文本'),('bailian_review','图片'),('video_review','视频')]:
+    ttk.Checkbutton(api,text=label+'自动复核',variable=fields[k]).pack(anchor='w')
+tip(api,'三个口令均可写「相似 90%」。只说相似但没给比例时，会先询问。')
+tip(api,'切换服务会关闭自动复核。关闭时仍可在口令中指定本次三级复核。')
 for k,label in [('palette','提取五种主色'),('metadata','读取生成参数与工作流提示词')]:
     ttk.Checkbutton(image,text=label,variable=fields[k]).pack(anchor='w',pady=6)
 tip(image,'没有生成记录时，视觉提示词会标记为推测。')

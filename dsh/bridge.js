@@ -27,7 +27,9 @@ export function intercept(createUserMessage) {
     seen.add(msg)
     lastId = msg.id
     try {
-      const text = await run('hook',{prompt:tag[0]})
+      // Only the command line, never the rest of a pasted document.
+      const line = first.text.slice(tag[0].length,tag[0].length+1000).split(/[\r\n]/,1)[0].trim()
+      const text = await run('hook',{prompt:tag[0]+' '+line})
       if (!text) return result
       const hint = createUserMessage({content:[{type:'text',text}],source:{kind:'prompt-distiller'}})
       return { ...result, messages:[...result.messages,hint] }

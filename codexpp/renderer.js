@@ -188,7 +188,7 @@ codexPlus.extension((ctx) => {
     <form>
       <fieldset disabled>
         <header><h2>蒸馏设置</h2><label class="pd-switch"><input name="enabled" type="checkbox">启用聊天口令</label></header>
-        <p>在消息开头输入口令，空一格后附上文件路径或上传附件。</p>
+        <p>在消息开头输入口令，空一格后附上文件路径或上传附件。可写「画风相似 90%」。只说「和原图相似」时会先询问比例。</p>
         <h3><label for="pd-output">默认根目录</label></h3>
         <input id="pd-output" name="output" maxlength="300" required>
         <small>各类型可单独设置保存目录。留空时使用默认根目录下的分类文件夹。</small>
@@ -196,6 +196,7 @@ codexPlus.extension((ctx) => {
           <button type="button" data-kind="novel">#文本#</button>
           <button type="button" data-kind="image">#图片#</button>
           <button type="button" data-kind="video">#视频#</button>
+          <button type="button" data-kind="review">三级复核</button>
         </div>
         <section data-for="novel">
           <label style="display:block;margin-bottom:14px">文本保存目录<input name="text_output" maxlength="300" placeholder="留空使用默认根目录下的「人格」"></label>
@@ -208,16 +209,19 @@ codexPlus.extension((ctx) => {
         <section data-for="image" hidden>
           <label style="display:block;margin-bottom:14px">图片保存目录<input name="image_output" maxlength="300" placeholder="留空使用默认根目录下的「图片」"></label>
           <div class="pd-pair">
-            <label>目标模型<select name="target_model"><option value="auto">通用 · 按本次要求</option><option value="krea2">Krea 2</option><option value="moss">MOSS Image</option><option value="sdxl">SDXL</option></select></label>
+            <label>目标模型<select name="target_model"><option value="auto">通用 · 按本次要求</option><option value="krea2">Krea 2</option><option value="moss">MOSS Image</option><option value="sdxl">SDXL</option><option value="anima">Anima</option></select></label>
             <label>提取范围<select name="image_scope"><option value="auto">按本次要求</option><option value="match">贴近原图</option><option value="style">纯画风</option><option value="character">纯角色</option><option value="replace">替换主体或场景</option></select></label>
+          </div>
+          <div class="pd-artists" hidden>
+            <div class="pd-pair">
+              <label>画师模式<select name="artist_mode"><option value="auto">自动匹配并融合</option><option value="description">仅画风描述</option><option value="tag">仅画师标签</option><option value="hybrid">标签与画风融合</option></select></label>
+              <label>指定画师 · 可留空<input name="artist_names" maxlength="240" autocomplete="off" placeholder="@fuzichoco, @teffish"></label>
+            </div>
+            <small>留空按画风匹配。最多 3 个标签，用逗号分隔。候选只表示风格接近。</small>
           </div>
           <label style="display:block;margin-bottom:14px">多图处理<select name="multi_image"><option value="auto">按本次要求</option><option value="separate">逐张独立提取</option><option value="common">只取共同画风</option><option value="mix">分图指定角色和画风</option></select></label>
           <div class="pd-line"><label class="pd-switch"><input name="local_loras" type="checkbox">按底模筛选本地 LoRA</label>
-          <label class="pd-switch"><input name="bailian_review" type="checkbox">自动复审图片提示词</label></div>
-          <div class="pd-pair"><label>复审服务<select name="review_provider"><option value="bailian" data-model="deepseek-v4.1-flash-1214" data-key="DASHSCOPE_API_KEY">阿里百炼</option><option value="openai" data-model="gpt-4.1-mini" data-key="OPENAI_API_KEY">OpenAI</option><option value="anthropic" data-model="claude-sonnet-4-6" data-key="ANTHROPIC_API_KEY">Claude</option><option value="gemini" data-model="gemini-2.5-flash" data-key="GEMINI_API_KEY">Gemini</option><option value="deepseek" data-model="deepseek-chat" data-key="DEEPSEEK_API_KEY">DeepSeek 官方</option><option value="zhipu" data-model="glm-4-flash" data-key="ZHIPU_API_KEY">智谱</option><option value="moonshot" data-model="moonshot-v1-8k" data-key="MOONSHOT_API_KEY">Kimi</option><option value="doubao" data-model="" data-key="ARK_API_KEY">豆包 / 火山方舟</option><option value="siliconflow" data-model="Qwen/Qwen3-32B" data-key="SILICONFLOW_API_KEY">硅基流动</option><option value="openrouter" data-model="openai/gpt-4.1-mini" data-key="OPENROUTER_API_KEY">OpenRouter</option><option value="custom" data-model="" data-key="PD_REVIEW_API_KEY">自定义兼容接口</option></select></label>
-          <label>模型 ID<input name="review_model" maxlength="128" autocomplete="off"></label></div>
-          <small class="pd-key-info"></small>
-          <small style="display:block;margin-top:6px">由当前对话看图。外部复审只发送提示词文字，可能计费。切换服务后需重新勾选自动复审。</small>
+          </div>
           <label style="display:block;margin-top:14px">图片提取重点<input name="image" maxlength="300" required></label>
           <small>把 ComfyUI.md 交给 AI，替换主体或场景生成同风格图片。</small><div class="pd-line"><label class="pd-switch"><input name="palette" type="checkbox">统计主色</label>
           <label class="pd-switch"><input name="metadata" type="checkbox">读取内嵌生成参数</label></div>
@@ -229,6 +233,19 @@ codexPlus.extension((ctx) => {
           <label class="pd-switch"><input name="smart_frames" type="checkbox">智能选帧</label></div>
           <label class="pd-switch" style="margin-bottom:14px"><input name="contact_sheet" type="checkbox">生成带时间码的抽帧总览</label>
           <label>视频提取重点<input name="video" maxlength="300" required></label><small>可附 SRT 或 VTT 字幕。提供分镜时间段时另存分镜表和 SRT 镜头说明。</small>
+        </section>
+        <section data-for="review" hidden>
+          <h3>自动复核哪些内容</h3>
+          <small>当前对话提炼 → 所选模型校对文字 → 当前对话回看原素材。每份发送一次提示词草稿，可能计费。关闭时仍可在口令中指定「本次三级复核」。</small>
+          <div class="pd-line">
+            <label class="pd-switch"><input name="text_review" type="checkbox">文本</label>
+            <label class="pd-switch"><input name="bailian_review" type="checkbox">图片</label>
+            <label class="pd-switch"><input name="video_review" type="checkbox">视频</label>
+          </div>
+          <div class="pd-pair"><label>复审服务<select name="review_provider"><option value="bailian" data-model="deepseek-v4.1-flash-1214" data-key="DASHSCOPE_API_KEY">阿里百炼</option><option value="openai" data-model="gpt-4.1-mini" data-key="OPENAI_API_KEY">OpenAI</option><option value="anthropic" data-model="claude-sonnet-4-6" data-key="ANTHROPIC_API_KEY">Claude</option><option value="gemini" data-model="gemini-2.5-flash" data-key="GEMINI_API_KEY">Gemini</option><option value="deepseek" data-model="deepseek-chat" data-key="DEEPSEEK_API_KEY">DeepSeek 官方</option><option value="zhipu" data-model="glm-4-flash" data-key="ZHIPU_API_KEY">智谱</option><option value="moonshot" data-model="moonshot-v1-8k" data-key="MOONSHOT_API_KEY">Kimi</option><option value="doubao" data-model="" data-key="ARK_API_KEY">豆包 / 火山方舟</option><option value="siliconflow" data-model="Qwen/Qwen3-32B" data-key="SILICONFLOW_API_KEY">硅基流动</option><option value="openrouter" data-model="openai/gpt-4.1-mini" data-key="OPENROUTER_API_KEY">OpenRouter</option><option value="custom" data-model="" data-key="PD_REVIEW_API_KEY">自定义兼容接口</option></select></label>
+          <label>模型 ID<input name="review_model" maxlength="128" autocomplete="off"></label></div>
+          <small class="pd-key-info"></small>
+          <small style="display:block;margin-top:8px">切换服务会关闭三个开关。完成后在本机提示词库展开「复核记录」，可查看依据、原文与改动。</small>
         </section>
       </fieldset>
       <footer><span role="status">正在读取…</span><button type="button" class="pd-retry" hidden>重新读取</button><button type="submit" disabled>保存设置</button></footer>
@@ -258,6 +275,10 @@ codexPlus.extension((ctx) => {
       const panel = e.target.closest('[data-for]');
       if (panel && form.querySelector(':invalid:not(fieldset)') === e.target) choose(panel.dataset.for);
     },true);
+    function showArtists() {
+      $('.pd-artists').hidden = form.elements.target_model.value !== 'anima' || form.elements.image_scope.value === 'character';
+    }
+    form.elements.target_model.onchange = form.elements.image_scope.onchange = showArtists;
     const provider = form.elements.review_provider;
     const model = form.elements.review_model;
     function showProvider() {
@@ -272,7 +293,7 @@ codexPlus.extension((ctx) => {
     }
     provider.onchange = () => {
       model.value = '';
-      form.elements.bailian_review.checked = false;
+      for (const key of ['text_review','bailian_review','video_review']) form.elements[key].checked = false;
       showProvider();
     };
     form.oninput = () => { status.textContent = '有未保存的更改'; };
@@ -286,6 +307,7 @@ codexPlus.extension((ctx) => {
           if (el.type === 'checkbox') el.checked = result[el.name];
           else el.value = result[el.name];
         }
+        showArtists();
         showProvider();
         status.textContent = data ? '已保存，下次提取生效' : '';
         $('.pd-history').replaceChildren();
@@ -337,7 +359,20 @@ codexPlus.extension((ctx) => {
       const pattern=/\{\{\s*([\w.-]+)\s*\}\}/g;
       const keys=[...new Set([...(card.template||'').matchAll(pattern)].map(m=>m[1]))];
       const names=new Map([['subject','主体'],['action','动作'],['scene','场景']]);
-      if (!keys.length || keys.some(k=>!names.has(k))) return;
+      const modes={tag:'仅画师标签',description:'仅画风描述',hybrid:'标签与画风融合'};
+      const options=Object.keys(modes).filter(k=>typeof card.variants?.[k]==='string');
+      if ((!keys.length && !options.length) || keys.some(k=>!names.has(k))) return;
+      const selector=document.createElement('select');
+      if (options.length) {
+        selector.className='pd-variant';
+        selector.setAttribute('aria-label','Anima 提示词方案');
+        for (const k of options) selector.add(new Option(modes[k],k));
+        selector.value=options.includes(card.mode)?card.mode:options[0];
+        selector.onchange=sync;
+        const note=document.createElement('small');
+        note.textContent='Anima · '+card.hint;
+        block.append(note,selector);
+      }
       const fields=new Map(), group=document.createElement('div');
       group.className='pd-pair';
       const out=document.createElement('div'), actions=document.createElement('div');
@@ -346,9 +381,11 @@ codexPlus.extension((ctx) => {
       reset.textContent='还原变量';
       function sync() {
         const complete=keys.every(k=>fields.get(k).value.trim());
-        out.textContent=card.template.replace(pattern,(_,k)=>fields.get(k).value.trim() || '{{'+k+'}}');
-        actions.replaceChildren(reset);
-        if (complete) actions.append(copyButton(out.textContent,'复制新提示词'));
+        const template=options.length?card.variants[selector.value]:card.template;
+        out.textContent=template.replace(pattern,(_,k)=>fields.get(k)?.value.trim() || '{{'+k+'}}');
+        actions.replaceChildren();
+        if (keys.length) actions.append(reset);
+        if (complete && !out.textContent.includes('{{')) actions.append(copyButton(out.textContent,'复制新提示词'));
       }
       for (const k of keys) {
         const label=document.createElement('label'),input=document.createElement('input');
@@ -368,7 +405,8 @@ codexPlus.extension((ctx) => {
       const note=document.createElement('small');
       note.textContent='试换英文模板变量，仅更新下方预览，原记录不变。';
       out.className='pd-rendered';
-      block.append(note,group,out,actions);
+      if (keys.length) block.append(note,group);
+      block.append(out,actions);
     }
     async function search(next=1) {
       const id=++request;
@@ -384,7 +422,8 @@ codexPlus.extension((ctx) => {
         for (const c of cards) {
           const block=document.createElement('details');
           const heading=document.createElement('summary');
-          heading.textContent=c.date+' · '+c.category+'　'+c.title;
+          heading.textContent=c.date+' · '+c.category+'　'+c.title+
+            (Number.isFinite(c.similarity)?' · 目标 '+c.similarity+'%':'');
           block.append(heading);
           const row=document.createElement('div');
           row.className='pd-line';
@@ -392,6 +431,15 @@ codexPlus.extension((ctx) => {
             if (value) row.append(copyButton(value,label));
           }
           block.append(row);
+          if (c.audit) {
+            const review=document.createElement('details');
+            const label=document.createElement('summary');
+            const content=document.createElement('div');
+            label.textContent='复核记录';
+            content.textContent=c.audit;
+            review.append(label,content);
+            block.append(review);
+          }
           addTemplate(block,c);
           for (const value of [c.zh,c.en]) {
             const node=document.createElement('div');

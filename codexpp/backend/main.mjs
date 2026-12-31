@@ -58,7 +58,8 @@ async function readCard(dir) {
       const zh = await readText(join(dir, '中文.md'));
       const en = await readText(join(dir, 'English.md'));
       const title = zh.match(/^# ([^\r\n]+)/)?.[1];
-      return { title, zh, en, kind: 'text' };
+      const target=zh.match(/^(?:指定范围|文风|语气|人物|叙事|对白)目标相似度 (\d+(?:\.\d+)?)%。/m);
+      return { title, zh, en, kind: 'text',similarity:target?Number(target[1]):undefined };
     } catch (e) {
       if (e.code !== 'ENOENT') throw e;
     }
@@ -66,6 +67,9 @@ async function readCard(dir) {
   if (card.kind === 'image') {
     card.en = card.chat_en ?? card.resolved_positive ?? card.en;
     card.zh = card.chat_zh ?? card.zh;
+  } else if (card.kind==='video' && card.similarity_target) {
+    card.en=card.similarity_target.en+'\n\n'+card.en;
+    card.zh=card.similarity_target.zh+'\n\n'+card.zh;
   }
   return card;
 }
@@ -96,17 +100,24 @@ async function recent(options) {
   let skip=(page-1)*30;
   for (const { name, dir } of files.sort((a,b) => b.name.localeCompare(a.name))) {
     try {
-      const {title,en,zh,kind,style,negative,short_prompt,variables,editable_positive} = await readCard(dir);
+      const {title,en,zh,kind,style,negative,short_prompt,variables,editable_positive,similarity,artist_match,prompt_variants} = await readCard(dir);
       const category = labels.get(kind);
       if (!category || (filter && category !== filter) || ![title,en,zh].every(t => typeof t === 'string')) continue;
-      if (needle && ![title,en,zh,style,negative].some(t => typeof t==='string' && t.toLowerCase().includes(needle))) continue;
+      const variants={};
+      if (kind==='image' && artist_match) {
+        for (const k of ['tag','description','hybrid']) if (typeof prompt_variants?.[k]==='string') variants[k]=prompt_variants[k];
+      }
+      const hint=artist_match?.selected?.map(a=>a.tag+'（'+a.role+'）').join('、') || artist_match?.note || '';
+      if (needle && ![title,en,zh,style,negative,hint].some(t => typeof t==='string' && t.toLowerCase().includes(needle))) continue;
       if (skip>0) { skip--; continue; }
       const template=typeof editable_positive==='string'?editable_positive:'';
       const values={};
       for (const key of ['subject','action','scene']) {
         if (typeof variables?.[key]==='string') values[key]=variables[key];
       }
-      cards.push({ template,values,short:typeof short_prompt==='string'?short_prompt:'',category,date:name.slice(0,8),title:title.slice(0,150),en,zh,
+      let audit='';
+      try { audit=await readText(join(dir,'复核记录.md')); } catch { /* Legacy cards have no review. */ }
+      cards.push({ audit,similarity,template,values,variants,mode:artist_match?.mode,hint,short:typeof short_prompt==='string'?short_prompt:'',category,date:name.slice(0,8),title:title.slice(0,150),en,zh,
         style:typeof style==='string'?style:'',negative:typeof negative==='string'?negative:'' });
       if (cards.length>=30) break;
     } catch { /* A partially written or damaged card must not block the library. */ }

@@ -1,6 +1,6 @@
 {
   "name": "prompt-distiller",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "三口令提取文本人物、图片画风及视频动作，双语归档",
   "skills": "./skills/",
   "hooks": "./hooks/hooks.json",

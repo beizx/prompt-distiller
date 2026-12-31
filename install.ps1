@@ -15,7 +15,7 @@ if ($Target -in @('codex','both')) {
 }
 if ($Target -in @('desktop','web','both')) {
     $profileName=if ($Target -eq 'web') {'web'} else {'desktop'}
-    $package=Join-Path $PSScriptRoot 'dist\dsh-prompt-distiller-1.3.0.tgz'
+    $package=Join-Path $PSScriptRoot 'dist\dsh-prompt-distiller-1.4.0.tgz'
     if (!(Test-Path -LiteralPath $package -PathType Leaf)) { throw 'Missing DSH package.' }
     Invoke-CheckedTool 'dsh' @('plugin','--profile',$profileName,'add',$package,'--ignore-scripts')
 }
